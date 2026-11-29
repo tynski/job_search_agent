@@ -1,17 +1,18 @@
 # Backlog
 
 ## Now
-- [ ] CLI does not have help, what are the flags?
 - [ ] garbage collection - delete records older than 30 days
 
 ## Next
 - [ ] Refactor all code, check tests coverage, remove sensitive information from code
-- [ ] add Airbitenow
-- [ ] consider adding erecuiter, toptal, teamtailor
+- [ ] introduce CI/CD, make branch for everyfeature, add automatic tests
+- [ ] deploy solution to production, make it stand alone CLI, container?
+- [ ] CLI does not have help, what are the flags?
 
 ## Later
-- [ ] deploy solution to production, make it stand alone CLI, container?
 - [ ] mail or telegram digest
+- [ ] add Airbitenow
+- [ ] consider adding erecuiter, toptal, teamtailor
 
 ## Ideas (not decided)
 - Lightweight Machine Learning alternative for local scoring (e.g. embeddings + cross-encoder / semantic similarity or scikit-learn classifier for fast, zero-cost ranking without running slow LLMs on CPU)
