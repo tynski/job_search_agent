@@ -7,7 +7,7 @@
 ## Next
 - [ ] Refactor all code, check tests coverage, remove sensitive information from code
 - [ ] add Airbitenow
-- [ ] consider adding erecuiter
+- [ ] consider adding erecuiter, toptal, teamtailor
 
 ## Later
 - [ ] deploy solution to production, make it stand alone CLI, container?
