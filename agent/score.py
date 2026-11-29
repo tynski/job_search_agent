@@ -31,14 +31,15 @@ DEFAULT_TARGET_ROLES = "Python Engineer, Solutions Engineer, Data Engineer, Appl
 
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _PROFILE_URL_RE = re.compile(
-    r"(?:https?://)?(?:www\.)?(?:github\.com|linkedin\.com/(?:in|pub))/[^\s)\]>\"',]+",
+    r"(?<![\w.-])(?:https?://)?(?:[a-z0-9-]+\.)*(?:github\.com|linkedin\.com)/[^\s)\]>\"',]+",
     re.IGNORECASE,
 )
 _INTL_PHONE_RE = re.compile(
-    r"(?<!\w)\+\d{1,3}[\s.-]?(?:\(?\d{1,4}\)?[\s.-]?){2,4}\d{2,4}(?!\w)"
+    r"(?<!\w)(?:\+|00)\d{1,3}[ .\t-]?(?:\(?\d{1,4}\)?[ .\t-]?){2,4}\d{2,4}(?!\w)"
 )
 _LOCAL_PHONE_RE = re.compile(
-    r"\b(?:\d{3}[\s-]\d{3}[\s-]\d{3}|\d{2}[\s-]\d{3}[\s-]\d{2}[\s-]\d{2}|\d{9})\b"
+    r"(?<!\w)(?:\d{3}[ \t-]\d{3}[ \t-]\d{3}|"
+    r"(?:\(\d{2}\)|\d{2})[ \t-]?\d{3}[ \t-]\d{2}[ \t-]\d{2}|\d{9})(?!\w)"
 )
 
 
@@ -116,8 +117,6 @@ def is_daily_quota_error(exc: Exception) -> bool:
     if isinstance(exc, DailyQuotaExceeded):
         return True
     msg = str(exc).lower()
-    if "resource_exhausted" in msg:
-        return True
     daily_markers = [
         "per-day",
         "per day",
@@ -126,13 +125,14 @@ def is_daily_quota_error(exc: Exception) -> bool:
         "daily quota",
         "requests per day",
         "requests_per_day",
-        "rpd",
     ]
-    if any(marker in msg for marker in daily_markers):
+    if any(marker in msg for marker in daily_markers) or re.search(r"\brpd\b", msg):
         return True
-    if "quota" in msg and "day" in msg:
-        return True
-    return False
+    if re.search(r"per[ _-]?minute|\brpm\b", msg):
+        return False
+    return "resource_exhausted" in msg or bool(
+        "quota" in msg and re.search(r"\b(?:daily|days?)\b", msg)
+    )
 
 
 def is_fatal_error(exc: Exception) -> bool:
@@ -301,10 +301,11 @@ def _execute_completion(
     rate_limiter: Optional[RateLimiter] = None,
 ) -> Any:
     """Execute litellm.completion with throttling and exponential backoff on transient errors."""
+    if rate_limiter is None:
+        rate_limiter = RateLimiter()
     last_exc = None
     for attempt in range(num_retries + 1):
-        if rate_limiter is not None:
-            rate_limiter.wait()
+        rate_limiter.wait()
         try:
             return litellm.completion(**call_kwargs)
         except Exception as e:
@@ -331,6 +332,8 @@ def _invoke_completion_with_validation(
     rate_limiter: Optional[RateLimiter] = None,
 ) -> tuple[dict[str, Any], int, int, float]:
     """Execute completion call with exponential retry for 503/429 and 1 retry on malformed JSON."""
+    if rate_limiter is None:
+        rate_limiter = RateLimiter()
     messages = [{"role": "user", "content": prompt}]
     total_prompt_tokens = 0
     total_completion_tokens = 0
@@ -488,8 +491,8 @@ def run_scoring(
     target_roles = cfg.get("target_roles", DEFAULT_TARGET_ROLES)
     max_batch = limit if limit is not None else cfg["max_listings_per_run"]
 
-    resume_text = redact_contact_info(load_text(resume_path), redact_terms=redact_terms)
-    profile_yaml_text = redact_contact_info(load_text(profile_path), redact_terms=redact_terms)
+    resume_text = load_text(resume_path)
+    profile_yaml_text = load_text(profile_path)
     rate_limiter = RateLimiter(requests_per_minute=requests_per_minute)
 
     unscored = fetch_passed_unscored_listings(

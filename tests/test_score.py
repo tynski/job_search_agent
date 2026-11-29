@@ -660,6 +660,19 @@ def test_redact_contact_info_removes_pii_and_preserves_skills_and_dates():
     assert "Python 4.0, SQL, Azure Functions, Pytest, REST APIs" in redacted
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("0044 20 7946 0958", "[REDACTED_PHONE]"),
+        ("(22) 123-45-67", "[REDACTED_PHONE]"),
+        ("https://pl.linkedin.com/in/example", "[REDACTED_URL]"),
+        ("+48 532 410 521\n2025-01-01", "[REDACTED_PHONE]\n2025-01-01"),
+    ],
+)
+def test_redact_contact_info_variants(raw, expected):
+    assert redact_contact_info(raw) == expected
+
+
 def test_build_scoring_prompt_prefix_caching_and_no_hardcoded_name():
     listing_a = Listing(
         id="a1",
@@ -754,10 +767,20 @@ def test_rate_limiter_spaces_calls_with_mocked_clock():
 
 
 @patch("time.sleep")
+@patch("time.monotonic")
 @patch("litellm.completion")
-def test_per_minute_429_retries_with_backoff(mock_completion, mock_sleep):
+def test_per_minute_429_retries_with_backoff(mock_completion, mock_clock, mock_sleep):
+    now = 100.0
+    call_times = []
+
+    def advance_clock(seconds):
+        nonlocal now
+        now += seconds
+
+    mock_clock.side_effect = lambda: now
+    mock_sleep.side_effect = advance_clock
     err_429 = RateLimitError(
-        message="429 Too Many Requests: requests per minute limit exceeded",
+        message="429 RESOURCE_EXHAUSTED: requests per minute limit exceeded",
         model="gemini/gemini-3.5-flash-lite",
         llm_provider="gemini",
     )
@@ -768,7 +791,16 @@ def test_per_minute_429_retries_with_backoff(mock_completion, mock_sleep):
         "gaps": [],
         "reason": "Succeeded after per-minute 429 retry."
     }""")
-    mock_completion.side_effect = [err_429, good_resp]
+    responses = iter([err_429, make_mock_response("Invalid JSON"), good_resp])
+
+    def complete(**kwargs):
+        call_times.append(now)
+        response = next(responses)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    mock_completion.side_effect = complete
 
     listing = Listing(
         id="rpm-429",
@@ -793,8 +825,8 @@ def test_per_minute_429_retries_with_backoff(mock_completion, mock_sleep):
         retry_backoff=1.0,
     )
     assert score_data["score"] == 8.0
-    assert mock_completion.call_count == 2
-    mock_sleep.assert_called_once_with(1.0)
+    assert call_times == [100.0, 105.0, 110.0]
+    assert [call.args[0] for call in mock_sleep.call_args_list] == [1.0, 4.0, 5.0]
 
 
 @patch("litellm.completion")
@@ -803,11 +835,17 @@ def test_daily_quota_stops_run_gracefully_without_recording_failures(mock_comple
     init_db(db_path)
 
     cfg_path = tmp_path / "config.yaml"
-    cfg_path.write_text("scoring:\n  requests_per_minute: 0\n  max_listings_per_run: 10\n", encoding="utf-8")
+    cfg_path.write_text(
+        "scoring:\n  requests_per_minute: 0\n  max_listings_per_run: 10\n"
+        "  redact_terms: ['Private Name']\n",
+        encoding="utf-8",
+    )
     resume_path = tmp_path / "resume.md"
-    resume_path.write_text("Python engineer", encoding="utf-8")
+    resume_text = "Private Name\nPython engineer\nname@example.com"
+    resume_path.write_text(resume_text, encoding="utf-8")
     profile_path = tmp_path / "profile.yaml"
-    profile_path.write_text("candidate:\n  seniority: Mid\n", encoding="utf-8")
+    profile_text = "candidate:\n  name: Private Name\n  github: https://github.com/example\n"
+    profile_path.write_text(profile_text, encoding="utf-8")
 
     l1 = Listing(
         id="q1", source="test", title="Python Dev 1", company="A",
@@ -819,9 +857,19 @@ def test_daily_quota_stops_run_gracefully_without_recording_failures(mock_comple
         location="Remote", remote=True, work_type="b2b", salary=None,
         description="Python", url="https://example.com/2", posted_at="",
     )
-    save_listings([l1, l2], db_path=db_path)
-    update_listing_status("test", "q1", "passed", db_path=db_path)
-    update_listing_status("test", "q2", "passed", db_path=db_path)
+    l3 = Listing(
+        id="q3", source="test", title="Python Dev 3", company="C",
+        location="Remote", remote=True, work_type="b2b", salary=None,
+        description="Python", url="https://example.com/3", posted_at="",
+    )
+    save_listings([l1, l2, l3], db_path=db_path)
+    for index, listing in enumerate((l1, l2, l3)):
+        update_listing_status("test", listing.id, "passed", db_path=db_path)
+        with sqlite3_connect(db_path) as conn:
+            conn.execute(
+                "UPDATE listings SET collected_at = ? WHERE source = ? AND id = ?",
+                (f"2026-01-0{3 - index}", listing.source, listing.id),
+            )
 
     good_resp = make_mock_response("""{
         "skills_match": 8.0,
@@ -849,6 +897,13 @@ def test_daily_quota_stops_run_gracefully_without_recording_failures(mock_comple
 
     # Should NOT retry quota_err: 1 call for q1, 1 call for q2 = 2 calls total
     assert mock_completion.call_count == 2
+    sent_prompt = mock_completion.call_args_list[0].kwargs["messages"][0]["content"]
+    assert "Python engineer" in sent_prompt
+    assert sent_prompt.count("[REDACTED]") == 2
+    assert "name@example.com" not in sent_prompt
+    assert "github.com/example" not in sent_prompt
+    assert resume_path.read_text(encoding="utf-8") == resume_text
+    assert profile_path.read_text(encoding="utf-8") == profile_text
 
     out = capsys.readouterr().out
     assert "DAILY QUOTA EXCEEDED" in out
@@ -856,9 +911,16 @@ def test_daily_quota_stops_run_gracefully_without_recording_failures(mock_comple
     assert "Successfully scored: 1" in out
     assert "Transient failures:  0" in out
 
-    # Verify q2 was left completely untouched (status='passed', scoring_attempts=0, last_error=None)
     with sqlite3_connect(db_path) as conn:
-        row = conn.execute(
-            "SELECT status, scoring_attempts, last_error FROM listings WHERE id = 'q2'"
-        ).fetchone()
-    assert row == ("passed", 0, None)
+        rows = conn.execute(
+            """
+            SELECT id, status, score, scoring_attempts, scoring_error_text,
+                   scoring_error_type, scoring_error_at
+            FROM listings ORDER BY id
+            """
+        ).fetchall()
+    assert rows == [
+        ("q1", "scored", 8.0, 0, None, None, None),
+        ("q2", "passed", None, 0, None, None, None),
+        ("q3", "passed", None, 0, None, None, None),
+    ]
