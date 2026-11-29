@@ -2,6 +2,8 @@
 
 ## Now
 - [ ] garbage collection - delete records older than 30 days
+- [ ] collect job_postings parallel with asyncio
+- [ ] company_boards.py is one monolith, split into smaller scripts
 
 ## Next
 - [ ] Refactor all code, check tests coverage, remove sensitive information from code
@@ -19,6 +21,7 @@
 - handle mulitjob functionality - architecture
 - simple UI, create frontend, use FastAPI for backend
 - introduce agentic part to look for job sources
+- how about embeddings? should i introduce them?
 
 ## Done
 - [x] Remove bulk updates from `agent.track set` and keep single-listing updates and previews
