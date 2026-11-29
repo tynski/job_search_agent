@@ -17,6 +17,7 @@
 - Lightweight Machine Learning alternative for local scoring (e.g. embeddings + cross-encoder / semantic similarity or scikit-learn classifier for fast, zero-cost ranking without running slow LLMs on CPU)
 - handle mulitjob functionality - architecture
 - simple UI
+- introduce agentic part to look for job sources
 
 ## Done
 - [x] --all flag for agent.track set placed directly after set, targeting digest selection with safety confirmations
