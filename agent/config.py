@@ -81,9 +81,13 @@ def load_filter_config(
     }
 
 
-def load_scoring_config(config_path: Path | str = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
+def load_scoring_config(
+    config_path: Path | str = DEFAULT_CONFIG_PATH,
+    profile_path: Path | str = DEFAULT_PROFILE_PATH,
+) -> dict[str, Any]:
     """Load scoring configuration with defaults."""
     config_data = load_yaml(config_path)
+    profile_data = load_yaml(profile_path)
     scoring_cfg = config_data.get("scoring", {})
     temp_raw = scoring_cfg.get("temperature", 0.0)
     temperature = float(temp_raw) if temp_raw is not None else 0.0
@@ -94,6 +98,38 @@ def load_scoring_config(config_path: Path | str = DEFAULT_CONFIG_PATH) -> dict[s
     num_retries = int(scoring_cfg.get("num_retries", 3))
     retry_backoff = float(scoring_cfg.get("retry_backoff", 2.0))
     max_attempts = int(scoring_cfg.get("max_attempts", 3))
+    requests_per_minute = float(scoring_cfg.get("requests_per_minute", 12))
+
+    raw_redact = scoring_cfg.get("redact_terms", [])
+    if isinstance(raw_redact, str):
+        redact_terms = [raw_redact.strip()] if raw_redact.strip() else []
+    elif isinstance(raw_redact, list):
+        redact_terms = [str(t).strip() for t in raw_redact if str(t).strip()]
+    else:
+        redact_terms = []
+
+    exp_raw = scoring_cfg.get("experience_years")
+    if exp_raw is None:
+        exp_raw = profile_data.get("candidate", {}).get("experience_years")
+    experience_years = float(exp_raw) if exp_raw is not None else 4.5
+
+    raw_stack = scoring_cfg.get("primary_stack")
+    if isinstance(raw_stack, list):
+        primary_stack = ", ".join(str(s).strip() for s in raw_stack if str(s).strip())
+    elif raw_stack:
+        primary_stack = str(raw_stack).strip()
+    else:
+        primary_stack = "Python, SQL, ETL, Cloud Azure/AWS, REST APIs, Pytest"
+
+    raw_roles = scoring_cfg.get("target_roles")
+    if raw_roles is None:
+        raw_roles = profile_data.get("targets", {}).get("roles")
+    if isinstance(raw_roles, list):
+        target_roles = ", ".join(str(r).strip() for r in raw_roles if str(r).strip())
+    elif raw_roles:
+        target_roles = str(raw_roles).strip()
+    else:
+        target_roles = "Python Engineer, Solutions Engineer, Data Engineer, Applied AI, ETL"
 
     return {
         "model": model,
@@ -106,6 +142,11 @@ def load_scoring_config(config_path: Path | str = DEFAULT_CONFIG_PATH) -> dict[s
         "max_listings_per_run": int(scoring_cfg.get("max_listings_per_run", 20)),
         "prompt_version": str(scoring_cfg.get("prompt_version", "v1.1")),
         "top_n_digest": int(scoring_cfg.get("top_n_digest", 10)),
+        "requests_per_minute": requests_per_minute,
+        "redact_terms": redact_terms,
+        "experience_years": experience_years,
+        "primary_stack": primary_stack,
+        "target_roles": target_roles,
     }
 
 

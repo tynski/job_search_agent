@@ -3,16 +3,21 @@
 import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
-from litellm.exceptions import AuthenticationError, NotFoundError, ServiceUnavailableError
+from litellm.exceptions import AuthenticationError, NotFoundError, RateLimitError, ServiceUnavailableError
 import pytest
 
 from agent.digest import format_digest_table
 from agent.models import Listing
 from agent.score import (
+    DailyQuotaExceeded,
     FatalScoringError,
+    RateLimiter,
     _execute_completion,
     _parse_and_validate_score_json,
+    build_scoring_prompt,
+    is_daily_quota_error,
     is_fatal_error,
+    redact_contact_info,
     run_scoring,
     score_listing,
 )
@@ -618,3 +623,242 @@ def test_score_listing_seed_and_temp_defaults(mock_completion):
 def sqlite3_connect(path: Path):
     import sqlite3
     return sqlite3.connect(path)
+
+
+def test_redact_contact_info_removes_pii_and_preserves_skills_and_dates():
+    raw = (
+        "Candidate: Jan Kowalski\n"
+        "Email: jan.kowalski+jobs@gmail.com | Backup: test@company.co.uk\n"
+        "Phone PL: +48 532 410 521 / 532-410-521 / 500600700\n"
+        "Phone Intl: +1 (555) 123-4567 / +44 20 7946 0958\n"
+        "GitHub: https://github.com/jkowalski | LinkedIn: linkedin.com/in/jan-kowalski-123/\n"
+        "Experience: 4.5 years (2022-2026, 01.2023 - 05.2025)\n"
+        "Skills: Python 4.0, SQL, Azure Functions, Pytest, REST APIs\n"
+    )
+    redacted = redact_contact_info(raw, redact_terms=["Jan Kowalski"])
+
+    assert "jan.kowalski+jobs@gmail.com" not in redacted
+    assert "test@company.co.uk" not in redacted
+    assert "+48 532 410 521" not in redacted
+    assert "532-410-521" not in redacted
+    assert "500600700" not in redacted
+    assert "+1 (555) 123-4567" not in redacted
+    assert "+44 20 7946 0958" not in redacted
+    assert "github.com/jkowalski" not in redacted
+    assert "linkedin.com/in/jan-kowalski-123/" not in redacted
+    assert "Jan Kowalski" not in redacted
+
+    assert "[REDACTED_EMAIL]" in redacted
+    assert "[REDACTED_PHONE]" in redacted
+    assert "[REDACTED_URL]" in redacted
+    assert "[REDACTED]" in redacted
+
+    # Skills and dates must stay intact
+    assert "4.5 years" in redacted
+    assert "2022-2026" in redacted
+    assert "01.2023 - 05.2025" in redacted
+    assert "Python 4.0, SQL, Azure Functions, Pytest, REST APIs" in redacted
+
+
+def test_build_scoring_prompt_prefix_caching_and_no_hardcoded_name():
+    listing_a = Listing(
+        id="a1",
+        source="justjoin_it",
+        title="Python Engineer",
+        company="Alpha Corp",
+        location="Warsaw",
+        remote=True,
+        work_type="b2b",
+        salary="20000 PLN",
+        description="Build Python APIs.",
+        url="https://example.com/a1",
+        posted_at="2026-01-01",
+    )
+    listing_b = Listing(
+        id="b2",
+        source="nofluffjobs",
+        title="Data Engineer",
+        company="Beta Ltd",
+        location="Remote",
+        remote=True,
+        work_type="uop",
+        salary="18000 PLN",
+        description="Maintain ETL pipelines.",
+        url="https://example.com/b2",
+        posted_at="2026-01-02",
+    )
+
+    prompt_a = build_scoring_prompt(listing_a, "My Resume", "My Profile")
+    prompt_b = build_scoring_prompt(listing_b, "My Resume", "My Profile")
+
+    assert "Bartosz" not in prompt_a
+    assert "Tyński" not in prompt_a
+    assert "the candidate" in prompt_a
+
+    marker = "### JOB LISTING TO EVALUATE:"
+    assert marker in prompt_a
+    assert marker in prompt_b
+    prefix_a = prompt_a.split(marker)[0]
+    prefix_b = prompt_b.split(marker)[0]
+    assert prefix_a == prefix_b
+    assert prompt_a.strip().endswith("Respond with a single JSON object only.")
+
+
+def test_build_scoring_prompt_uses_custom_rubric_config():
+    listing = Listing(
+        id="c1",
+        source="test",
+        title="Cloud Engineer",
+        company="Cloud Co",
+        location="Remote",
+        remote=True,
+        work_type="b2b",
+        salary=None,
+        description="GCP and Terraform.",
+        url="",
+        posted_at="",
+    )
+    prompt = build_scoring_prompt(
+        listing=listing,
+        resume_text="Resume",
+        profile_yaml_text="Profile",
+        experience_years=6.0,
+        primary_stack="Go, GCP, Terraform",
+        target_roles="Cloud Engineer, Platform Engineer",
+    )
+    assert "~6 years" in prompt
+    assert "Go, GCP, Terraform" in prompt
+    assert "Cloud Engineer, Platform Engineer" in prompt
+
+
+def test_rate_limiter_spaces_calls_with_mocked_clock():
+    now = [100.0]
+    sleeps: list[float] = []
+
+    def fake_clock() -> float:
+        return now[0]
+
+    def fake_sleep(sec: float) -> None:
+        sleeps.append(sec)
+        now[0] += sec
+
+    limiter = RateLimiter(requests_per_minute=12.0, clock=fake_clock, sleep_fn=fake_sleep)
+    # 12 RPM => 5.0s interval
+    limiter.wait()  # t=100.0, no sleep
+    now[0] += 1.5   # t=101.5
+    limiter.wait()  # should sleep 3.5s -> t=105.0
+    now[0] += 6.0   # t=111.0
+    limiter.wait()  # elapsed >= 5.0s, no sleep
+
+    assert sleeps == [pytest.approx(3.5)]
+
+
+@patch("time.sleep")
+@patch("litellm.completion")
+def test_per_minute_429_retries_with_backoff(mock_completion, mock_sleep):
+    err_429 = RateLimitError(
+        message="429 Too Many Requests: requests per minute limit exceeded",
+        model="gemini/gemini-3.5-flash-lite",
+        llm_provider="gemini",
+    )
+    good_resp = make_mock_response("""{
+        "skills_match": 8.0,
+        "experience_fit": 8.0,
+        "role_fit": 8.0,
+        "gaps": [],
+        "reason": "Succeeded after per-minute 429 retry."
+    }""")
+    mock_completion.side_effect = [err_429, good_resp]
+
+    listing = Listing(
+        id="rpm-429",
+        source="test",
+        title="Python Dev",
+        company="A",
+        location="Remote",
+        remote=True,
+        work_type="b2b",
+        salary=None,
+        description="Python",
+        url="",
+        posted_at="",
+    )
+
+    score_data, _, _, _ = score_listing(
+        listing=listing,
+        resume_text="Resume",
+        profile_yaml_text="Profile",
+        model="gemini/gemini-3.5-flash-lite",
+        num_retries=2,
+        retry_backoff=1.0,
+    )
+    assert score_data["score"] == 8.0
+    assert mock_completion.call_count == 2
+    mock_sleep.assert_called_once_with(1.0)
+
+
+@patch("litellm.completion")
+def test_daily_quota_stops_run_gracefully_without_recording_failures(mock_completion, tmp_path: Path, capsys):
+    db_path = tmp_path / "daily_quota.db"
+    init_db(db_path)
+
+    cfg_path = tmp_path / "config.yaml"
+    cfg_path.write_text("scoring:\n  requests_per_minute: 0\n  max_listings_per_run: 10\n", encoding="utf-8")
+    resume_path = tmp_path / "resume.md"
+    resume_path.write_text("Python engineer", encoding="utf-8")
+    profile_path = tmp_path / "profile.yaml"
+    profile_path.write_text("candidate:\n  seniority: Mid\n", encoding="utf-8")
+
+    l1 = Listing(
+        id="q1", source="test", title="Python Dev 1", company="A",
+        location="Remote", remote=True, work_type="b2b", salary=None,
+        description="Python", url="https://example.com/1", posted_at="",
+    )
+    l2 = Listing(
+        id="q2", source="test", title="Python Dev 2", company="B",
+        location="Remote", remote=True, work_type="b2b", salary=None,
+        description="Python", url="https://example.com/2", posted_at="",
+    )
+    save_listings([l1, l2], db_path=db_path)
+    update_listing_status("test", "q1", "passed", db_path=db_path)
+    update_listing_status("test", "q2", "passed", db_path=db_path)
+
+    good_resp = make_mock_response("""{
+        "skills_match": 8.0,
+        "experience_fit": 8.0,
+        "role_fit": 8.0,
+        "gaps": [],
+        "reason": "Good fit."
+    }""")
+    quota_err = RateLimitError(
+        message="RESOURCE_EXHAUSTED: Quota exceeded for requests per day",
+        model="gemini/gemini-3.5-flash-lite",
+        llm_provider="gemini",
+    )
+    mock_completion.side_effect = [good_resp, quota_err]
+
+    assert is_daily_quota_error(quota_err) is True
+
+    # Should exit normally (no exception raised)
+    run_scoring(
+        db_path=db_path,
+        config_path=cfg_path,
+        profile_path=profile_path,
+        resume_path=resume_path,
+    )
+
+    # Should NOT retry quota_err: 1 call for q1, 1 call for q2 = 2 calls total
+    assert mock_completion.call_count == 2
+
+    out = capsys.readouterr().out
+    assert "DAILY QUOTA EXCEEDED" in out
+    assert "Scoring Summary:" in out
+    assert "Successfully scored: 1" in out
+    assert "Transient failures:  0" in out
+
+    # Verify q2 was left completely untouched (status='passed', scoring_attempts=0, last_error=None)
+    with sqlite3_connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT status, scoring_attempts, last_error FROM listings WHERE id = 'q2'"
+        ).fetchone()
+    assert row == ("passed", 0, None)

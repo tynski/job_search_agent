@@ -115,12 +115,17 @@ Key configuration sections:
 | **`scoring.model`** | LiteLLM model identifier for cloud scoring (default: `gemini/gemini-3.5-flash-lite`). |
 | **`scoring.temperature`** | Sampling temperature for the scoring model (default: `0.0` for deterministic, repeatable evaluation). |
 | **`scoring.seed`** | Random seed passed to the LLM for reproducibility (default: `42`). |
-| **`scoring.num_retries`** | Maximum exponential backoff retries for transient HTTP errors (429, 503). |
+| **`scoring.num_retries`** | Maximum exponential backoff retries for transient HTTP errors (per-minute 429, 503). |
 | **`scoring.retry_backoff`** | Backoff multiplier in seconds between retries. |
+| **`scoring.requests_per_minute`** | Rate limit for LLM API calls including retries (default: `12`). |
 | **`scoring.max_listings_per_run`** | Maximum passed listings to evaluate per scoring run. |
 | **`scoring.max_attempts`** | Threshold of transient failures after which a listing is skipped to prevent wasted quota. |
 | **`scoring.prompt_version`** | Version identifier for cache validation. Changing this invalidates cached scores and triggers re-scoring. |
 | **`scoring.top_n_digest`** | Default number of listings displayed in the terminal digest. |
+| **`scoring.redact_terms`** | Extra case-insensitive strings (e.g., your name) redacted from resume and profile before sending to the LLM. |
+| **`scoring.experience_years`** | Candidate years of experience used in the scoring rubric (default: `4.5`). |
+| **`scoring.primary_stack`** | Primary technical stack string used in the scoring rubric. |
+| **`scoring.target_roles`** | Target engineering roles string used in the scoring rubric. |
 
 > [!NOTE]
 > **Listing Sources**: Collectors are currently active for JustJoinIT, NoFluffJobs, and Company Boards (Greenhouse, Lever, Ashby, SmartRecruiters). Enabling/disabling individual sources via config is slated in the roadmap.
@@ -159,6 +164,8 @@ mkdir -p data
 > - `*.db` and `*.bak` files
 > 
 > Never commit these files to version control.
+>
+> **LLM Privacy & Throttling**: Before sending prompts to the LLM, `agent.score` automatically redacts email addresses, phone numbers, personal profile URLs (GitHub/LinkedIn), and any custom strings in `scoring.redact_terms` from the resume and profile text in memory (on-disk files remain untouched). Requests are throttled to `scoring.requests_per_minute` (default `12` RPM), and daily quota exhaustion stops the run gracefully without marking remaining listings as failed.
 
 ### 5. Company Boards (Public ATS Boards)
 

@@ -90,10 +90,15 @@ scoring:
   seed: 42
   num_retries: 3
   retry_backoff: 2.0
+  requests_per_minute: 12
   max_listings_per_run: 20
   max_attempts: 3
   prompt_version: "v1.1"
   top_n_digest: 10
+  redact_terms: []
+  experience_years: 4.5
+  primary_stack: "Python, SQL, ETL, Cloud Azure/AWS, REST APIs, Pytest"
+  target_roles: "Python Engineer, Solutions Engineer, Data Engineer, Applied AI, ETL"
 
 dedup:
   enabled: true

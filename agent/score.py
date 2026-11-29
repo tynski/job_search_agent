@@ -25,13 +25,120 @@ from agent.storage import (
 load_dotenv()
 
 
+DEFAULT_EXPERIENCE_YEARS = 4.5
+DEFAULT_PRIMARY_STACK = "Python, SQL, ETL, Cloud Azure/AWS, REST APIs, Pytest"
+DEFAULT_TARGET_ROLES = "Python Engineer, Solutions Engineer, Data Engineer, Applied AI, ETL"
+
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+_PROFILE_URL_RE = re.compile(
+    r"(?:https?://)?(?:www\.)?(?:github\.com|linkedin\.com/(?:in|pub))/[^\s)\]>\"',]+",
+    re.IGNORECASE,
+)
+_INTL_PHONE_RE = re.compile(
+    r"(?<!\w)\+\d{1,3}[\s.-]?(?:\(?\d{1,4}\)?[\s.-]?){2,4}\d{2,4}(?!\w)"
+)
+_LOCAL_PHONE_RE = re.compile(
+    r"\b(?:\d{3}[\s-]\d{3}[\s-]\d{3}|\d{2}[\s-]\d{3}[\s-]\d{2}[\s-]\d{2}|\d{9})\b"
+)
+
+
 class FatalScoringError(Exception):
     """Fatal error (authentication, 404, invalid model) that aborts the run immediately."""
     pass
 
 
+class DailyQuotaExceeded(Exception):
+    """Daily LLM quota exhausted; stops the scoring run gracefully without retrying."""
+    pass
+
+
+class RateLimiter:
+    """Simple standard-library request throttler using a monotonic clock."""
+
+    def __init__(
+        self,
+        requests_per_minute: float = 12.0,
+        clock: Any = None,
+        sleep_fn: Any = None,
+    ) -> None:
+        self.min_interval = (
+            60.0 / requests_per_minute
+            if requests_per_minute and requests_per_minute > 0
+            else 0.0
+        )
+        self._clock = clock
+        self._sleep = sleep_fn
+        self._last_call: Optional[float] = None
+
+    def wait(self) -> None:
+        """Sleep if needed to respect the configured requests-per-minute spacing."""
+        if self.min_interval <= 0:
+            return
+        clock = self._clock or time.monotonic
+        sleep_fn = self._sleep or time.sleep
+        now = clock()
+        if self._last_call is not None:
+            elapsed = now - self._last_call
+            if elapsed < self.min_interval:
+                sleep_fn(self.min_interval - elapsed)
+                now = clock()
+        self._last_call = now
+
+
+def redact_contact_info(
+    text: str,
+    redact_terms: Optional[list[str] | str] = None,
+) -> str:
+    """Remove personal contact info (emails, phones, profile URLs, extra terms) from text."""
+    if not text:
+        return text
+
+    result = _EMAIL_RE.sub("[REDACTED_EMAIL]", text)
+    result = _PROFILE_URL_RE.sub("[REDACTED_URL]", result)
+    result = _INTL_PHONE_RE.sub("[REDACTED_PHONE]", result)
+    result = _LOCAL_PHONE_RE.sub("[REDACTED_PHONE]", result)
+
+    terms: list[str] = []
+    if isinstance(redact_terms, str):
+        if redact_terms.strip():
+            terms = [redact_terms.strip()]
+    elif isinstance(redact_terms, list):
+        terms = [str(t).strip() for t in redact_terms if str(t).strip()]
+
+    for term in sorted(terms, key=len, reverse=True):
+        result = re.sub(re.escape(term), "[REDACTED]", result, flags=re.IGNORECASE)
+
+    return result
+
+
+def is_daily_quota_error(exc: Exception) -> bool:
+    """Check if exception indicates daily quota exhaustion (non-retryable)."""
+    if isinstance(exc, DailyQuotaExceeded):
+        return True
+    msg = str(exc).lower()
+    if "resource_exhausted" in msg:
+        return True
+    daily_markers = [
+        "per-day",
+        "per day",
+        "per_day",
+        "daily limit",
+        "daily quota",
+        "requests per day",
+        "requests_per_day",
+        "rpd",
+    ]
+    if any(marker in msg for marker in daily_markers):
+        return True
+    if "quota" in msg and "day" in msg:
+        return True
+    return False
+
+
 def is_fatal_error(exc: Exception) -> bool:
     """Check if exception is a fatal config or authentication error."""
+    if isinstance(exc, DailyQuotaExceeded):
+        return False
     if isinstance(exc, FatalScoringError):
         return True
     if isinstance(exc, (
@@ -78,10 +185,44 @@ def build_scoring_prompt(
     listing: Listing,
     resume_text: str,
     profile_yaml_text: str,
+    experience_years: float = DEFAULT_EXPERIENCE_YEARS,
+    primary_stack: str = DEFAULT_PRIMARY_STACK,
+    target_roles: str = DEFAULT_TARGET_ROLES,
 ) -> str:
-    """Construct strict scoring prompt comparing listing against resume and profile."""
-    return f"""You are an IT recruiting evaluator scoring job listings for candidate Bartosz Tyński.
-Your task is to objectively evaluate how well the following job listing matches the candidate's verified profile and resume.
+    """Construct strict scoring prompt with static prefix first for prefix caching."""
+    exp_str = f"{experience_years:g}"
+    return f"""You are an IT recruiting evaluator scoring job listings for the candidate.
+Your task is to objectively evaluate how well the job listing at the end matches the candidate's verified profile and resume.
+
+### RULES & CONSTRAINTS:
+1. Strict source of truth: compare ONLY against the candidate's verified experience in the resume and profile. NEVER invent or assume skills, tools, or years of experience.
+2. Scoring rubric (0.0 to 10.0 scale):
+   - skills_match (0.0 - 10.0):
+     * 9.0 - 10.0: Strong match with candidate's primary stack ({primary_stack}).
+     * 7.0 - 8.5: Matches primary language/framework, but lacks secondary required tools (e.g., Docker, dbt, Snowflake).
+     * 4.0 - 6.5: Partial skill match; core stack differs or missing multiple essential technologies.
+     * 0.0 - 3.5: Minimal or no relevant technical overlap.
+   - experience_fit (0.0 - 10.0):
+     * The candidate has ~{exp_str} years of experience (Mid-to-Senior level).
+     * 8.0 - 9.5: Candidate meets or exceeds the required experience level (Junior, Mid, Regular ~0-5 years) — fully capable of executing the work. Exceeding requirements is a positive fit, never a disqualifier.
+     * 7.0 - 8.0: Senior level (~5+ years) where candidate's ~{exp_str} years is a close stretch.
+     * 1.0 - 3.0: Lead / Principal / Director (>8-10 years) where candidate lacks required depth.
+   - role_fit (0.0 - 10.0):
+     * 8.0 - 10.0: Core target engineering roles ({target_roles}), regardless of junior/regular level.
+     * 6.0 - 7.5: Adjacent technical delivery or cloud roles.
+     * 0.0 - 4.0: Unrelated specializations (Frontend, Mobile, QA, Sales, Management).
+   - gaps: Array of strings representing specific required technologies, tools, or domain experience that the candidate lacks.
+   - reason: Exactly one concise sentence explaining the score and key match/gap factor.
+3. You must respond with a SINGLE valid JSON object ONLY. No markdown wrapper, no conversational preamble, no trailing text.
+
+Expected JSON format:
+{{
+  "skills_match": 8.0,
+  "experience_fit": 9.0,
+  "role_fit": 8.5,
+  "gaps": ["Docker"],
+  "reason": "Strong Python skills and exceeds experience requirements; minor gap in Docker."
+}}
 
 ### CANDIDATE RESUME (Source of Truth):
 {resume_text}
@@ -98,35 +239,7 @@ Salary: {listing.salary or 'Not specified'}
 Description:
 {listing.description}
 
-### RULES & CONSTRAINTS:
-1. Strict source of truth: compare ONLY against the candidate's verified experience in the resume and profile. NEVER invent or assume skills, tools, or years of experience.
-2. Scoring rubric (0.0 to 10.0 scale):
-   - skills_match (0.0 - 10.0):
-     * 9.0 - 10.0: Strong match with candidate's primary stack (Python, SQL, ETL, Cloud Azure/AWS, REST APIs, Pytest).
-     * 7.0 - 8.5: Matches primary language/framework, but lacks secondary required tools (e.g., Docker, dbt, Snowflake).
-     * 4.0 - 6.5: Partial skill match; core stack differs or missing multiple essential technologies.
-     * 0.0 - 3.5: Minimal or no relevant technical overlap.
-   - experience_fit (0.0 - 10.0):
-     * The candidate has ~4.5 years of experience (Mid-to-Senior level).
-     * 8.0 - 9.5: Candidate meets or exceeds the required experience level (Junior, Mid, Regular ~0-5 years) — fully capable of executing the work. Exceeding requirements is a positive fit, never a disqualifier.
-     * 7.0 - 8.0: Senior level (~5+ years) where candidate's ~4.5 years is a close stretch.
-     * 1.0 - 3.0: Lead / Principal / Director (>8-10 years) where candidate lacks required depth.
-   - role_fit (0.0 - 10.0):
-     * 8.0 - 10.0: Core target engineering roles (Python Engineer, Solutions Engineer, Data Engineer, Applied AI, ETL), regardless of junior/regular level.
-     * 6.0 - 7.5: Adjacent technical delivery or cloud roles.
-     * 0.0 - 4.0: Unrelated specializations (Frontend, Mobile, QA, Sales, Management).
-   - gaps: Array of strings representing specific required technologies, tools, or domain experience that the candidate lacks.
-   - reason: Exactly one concise sentence explaining the score and key match/gap factor.
-3. You must respond with a SINGLE valid JSON object ONLY. No markdown wrapper, no conversational preamble, no trailing text.
-
-Expected JSON format:
-{{
-  "skills_match": 8.0,
-  "experience_fit": 9.0,
-  "role_fit": 8.5,
-  "gaps": ["Docker"],
-  "reason": "Strong Python skills and exceeds experience requirements; minor gap in Docker."
-}}
+Respond with a single JSON object only.
 """
 
 
@@ -185,14 +298,19 @@ def _execute_completion(
     call_kwargs: dict[str, Any],
     num_retries: int = 3,
     retry_backoff: float = 2.0,
+    rate_limiter: Optional[RateLimiter] = None,
 ) -> Any:
-    """Execute litellm.completion with exponential backoff on transient errors."""
+    """Execute litellm.completion with throttling and exponential backoff on transient errors."""
     last_exc = None
     for attempt in range(num_retries + 1):
+        if rate_limiter is not None:
+            rate_limiter.wait()
         try:
             return litellm.completion(**call_kwargs)
         except Exception as e:
             last_exc = e
+            if is_daily_quota_error(e):
+                raise DailyQuotaExceeded(str(e)) from e
             if is_fatal_error(e):
                 raise
             if attempt < num_retries:
@@ -210,6 +328,7 @@ def _invoke_completion_with_validation(
     num_retries: int = 3,
     retry_backoff: float = 2.0,
     prompt_version: str = "v1.1",
+    rate_limiter: Optional[RateLimiter] = None,
 ) -> tuple[dict[str, Any], int, int, float]:
     """Execute completion call with exponential retry for 503/429 and 1 retry on malformed JSON."""
     messages = [{"role": "user", "content": prompt}]
@@ -234,6 +353,7 @@ def _invoke_completion_with_validation(
         call_kwargs=call_kwargs,
         num_retries=num_retries,
         retry_backoff=retry_backoff,
+        rate_limiter=rate_limiter,
     )
 
     if hasattr(resp, "usage") and resp.usage:
@@ -268,6 +388,7 @@ def _invoke_completion_with_validation(
             call_kwargs=retry_kwargs,
             num_retries=num_retries,
             retry_backoff=retry_backoff,
+            rate_limiter=rate_limiter,
         )
 
         if hasattr(retry_resp, "usage") and retry_resp.usage:
@@ -297,13 +418,27 @@ def score_listing(
     prompt_version: str = "v1.1",
     num_retries: int = 3,
     retry_backoff: float = 2.0,
+    redact_terms: Optional[list[str] | str] = None,
+    experience_years: float = DEFAULT_EXPERIENCE_YEARS,
+    primary_stack: str = DEFAULT_PRIMARY_STACK,
+    target_roles: str = DEFAULT_TARGET_ROLES,
+    rate_limiter: Optional[RateLimiter] = None,
 ) -> tuple[dict[str, Any], int, int, float]:
     """
     Score a single listing using cloud LLM via LiteLLM.
     Transient errors retry automatically with exponential backoff.
-    Fatal config/auth errors immediately abort.
+    DailyQuotaExceeded propagates immediately; fatal config/auth errors abort.
     """
-    prompt = build_scoring_prompt(listing, resume_text, profile_yaml_text)
+    safe_resume = redact_contact_info(resume_text, redact_terms=redact_terms)
+    safe_profile = redact_contact_info(profile_yaml_text, redact_terms=redact_terms)
+    prompt = build_scoring_prompt(
+        listing=listing,
+        resume_text=safe_resume,
+        profile_yaml_text=safe_profile,
+        experience_years=experience_years,
+        primary_stack=primary_stack,
+        target_roles=target_roles,
+    )
 
     try:
         return _invoke_completion_with_validation(
@@ -314,7 +449,10 @@ def score_listing(
             num_retries=num_retries,
             retry_backoff=retry_backoff,
             prompt_version=prompt_version,
+            rate_limiter=rate_limiter,
         )
+    except DailyQuotaExceeded:
+        raise
     except Exception as exc:
         if is_fatal_error(exc):
             raise FatalScoringError(f"Fatal error on model '{model}': {exc}") from exc
@@ -335,7 +473,7 @@ def run_scoring(
     # One-off migration check to fix any previously malformed 'scored' listings
     migrate_bad_scored_listings(db_path=db_path)
 
-    cfg = load_scoring_config(config_path)
+    cfg = load_scoring_config(config_path, profile_path=profile_path)
     prompt_version = cfg["prompt_version"]
     model = cfg.get("model", "gemini/gemini-3.5-flash-lite")
     num_retries = cfg.get("num_retries", 3)
@@ -343,10 +481,16 @@ def run_scoring(
     max_attempts = cfg.get("max_attempts", 3)
     temperature = cfg.get("temperature", 0.0)
     seed = cfg.get("seed", 42)
+    requests_per_minute = cfg.get("requests_per_minute", 12)
+    redact_terms = cfg.get("redact_terms", [])
+    experience_years = cfg.get("experience_years", DEFAULT_EXPERIENCE_YEARS)
+    primary_stack = cfg.get("primary_stack", DEFAULT_PRIMARY_STACK)
+    target_roles = cfg.get("target_roles", DEFAULT_TARGET_ROLES)
     max_batch = limit if limit is not None else cfg["max_listings_per_run"]
 
-    resume_text = load_text(resume_path)
-    profile_yaml_text = load_text(profile_path)
+    resume_text = redact_contact_info(load_text(resume_path), redact_terms=redact_terms)
+    profile_yaml_text = redact_contact_info(load_text(profile_path), redact_terms=redact_terms)
+    rate_limiter = RateLimiter(requests_per_minute=requests_per_minute)
 
     unscored = fetch_passed_unscored_listings(
         prompt_version=prompt_version,
@@ -389,6 +533,11 @@ def run_scoring(
                 prompt_version=prompt_version,
                 num_retries=num_retries,
                 retry_backoff=retry_backoff,
+                redact_terms=redact_terms,
+                experience_years=experience_years,
+                primary_stack=primary_stack,
+                target_roles=target_roles,
+                rate_limiter=rate_limiter,
             )
             # Only set status to 'scored' on valid parsed score
             save_score(source=listing.source, id=listing.id, score_data=score_data, db_path=db_path)
@@ -397,6 +546,10 @@ def run_scoring(
             total_completion_tokens += c_tokens
             total_cost += cost
             print(f"done! (Score: {score_data['score']}/10 via {score_data['model']})")
+        except DailyQuotaExceeded as e:
+            print(f"\n[DAILY QUOTA EXCEEDED] {e}")
+            print("Stopping scoring run gracefully. Remaining listings left untouched.")
+            break
         except Exception as e:
             if is_fatal_error(e):
                 print(f"\n[FATAL ERROR] {e}")
