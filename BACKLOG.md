@@ -16,7 +16,7 @@
 ## Ideas (not decided)
 - Lightweight Machine Learning alternative for local scoring (e.g. embeddings + cross-encoder / semantic similarity or scikit-learn classifier for fast, zero-cost ranking without running slow LLMs on CPU)
 - handle mulitjob functionality - architecture
-- simple UI
+- simple UI, create frontend, use FastAPI for backend
 - introduce agentic part to look for job sources
 
 ## Done
