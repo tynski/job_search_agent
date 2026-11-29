@@ -20,7 +20,7 @@
 - introduce agentic part to look for job sources
 
 ## Done
-- [x] --all flag for agent.track set placed directly after set, targeting digest selection with safety confirmations
+- [x] Remove bulk updates from `agent.track set` and keep single-listing updates and previews
 - [x] Deduplicate remote listings with near-identical descriptions across sources before LLM scoring
 - [x] Add README.md, describe how to use agent
 - [x] make match easier to identify and write in CLI - maybe id or short name?

@@ -359,160 +359,42 @@ def test_find_and_smart_set_with_all_flag(tmp_path: Path, monkeypatch, capsys):
     assert "use its exact ID" in out
 
 
-def test_cli_track_set_mutual_exclusion(tmp_path: Path, monkeypatch, capsys):
-    db_file = tmp_path / "cli_mutex.db"
-    init_db(db_file)
-
-    # 1. Both --all and listing_id
+@pytest.mark.parametrize("flag", ["--all", "--only-status", "--yes", "-y"])
+def test_cli_track_set_rejects_removed_flags(flag, tmp_path: Path, monkeypatch, capsys):
+    db_file = tmp_path / "jobs.db"
     monkeypatch.setattr(
         "sys.argv",
-        ["track", "--db", str(db_file), "set", "--all", "item-1", "shortlisted"],
+        ["track", "--db", str(db_file), "set", "item-1", "applied", flag],
     )
+
     with pytest.raises(SystemExit) as exc:
         track_main()
-    assert exc.value.code == 1
-    out = capsys.readouterr().out
-    assert "--all is mutually exclusive with <listing_id>" in out
-    assert "Usage:" in out
 
-    # 2. Neither --all nor listing_id
-    monkeypatch.setattr(
-        "sys.argv",
-        ["track", "--db", str(db_file), "set"],
-    )
-    with pytest.raises(SystemExit) as exc:
-        track_main()
-    assert exc.value.code == 1
-    out = capsys.readouterr().out
-    assert "Must specify either <listing_id> <status> or --all <status>" in out
-    assert "Usage:" in out
-
-    # 3. --all with no status
-    monkeypatch.setattr(
-        "sys.argv",
-        ["track", "--db", str(db_file), "set", "--all"],
-    )
-    with pytest.raises(SystemExit) as exc:
-        track_main()
-    assert exc.value.code == 1
-    out = capsys.readouterr().out
-    assert "Missing <status> for --all" in out
+    assert exc.value.code == 2
+    assert flag in capsys.readouterr().err
+    assert not db_file.exists()
 
 
-def test_cli_track_set_all_dry_run_and_confirmation(tmp_path: Path, monkeypatch, capsys):
-    db_file = tmp_path / "cli_all_test.db"
+def test_cli_track_set_dry_run_and_update(tmp_path: Path, monkeypatch, capsys):
+    db_file = tmp_path / "jobs.db"
     init_db(db_file)
-
-    # Seed two scored listings in the digest selection
-    l1 = _create_sample_listing("d1", "Senior Python Dev")
-    l2 = _create_sample_listing("d2", "AI Solutions Engineer")
-    save_listings([l1, l2], db_path=db_file)
-    save_score(
-        source="test_src", id="d1",
-        score_data={"score": 9.0, "skills_match": 9.0, "experience_fit": 9.0, "role_fit": 9.0, "gaps": [], "reason": "fit"},
+    save_listings(
+        [_create_sample_listing("d1", "Python Lead"), _create_sample_listing("d2", "AI Architect")],
         db_path=db_file,
     )
-    save_score(
-        source="test_src", id="d2",
-        score_data={"score": 8.5, "skills_match": 8.5, "experience_fit": 8.5, "role_fit": 8.5, "gaps": [], "reason": "fit"},
-        db_path=db_file,
-    )
+    args = ["track", "--db", str(db_file), "set", "d1", "applied", "--note", "Sent CV"]
 
-    # 1. Dry run
-    monkeypatch.setattr(
-        "sys.argv",
-        ["track", "--db", str(db_file), "set", "--all", "shortlisted", "--dry-run"],
-    )
+    monkeypatch.setattr("sys.argv", [*args, "--dry-run"])
     track_main()
     out = capsys.readouterr().out
-    assert "[Dry run] 2 listing(s) in digest selection would be updated to status 'shortlisted'" in out
-    assert "d1" in out
-    assert "d2" in out
+    assert "[Dry run] Listing 'd1'" in out
+    assert "would be updated to status 'applied'" in out
+    assert get_pipeline_stats(db_path=db_file)["new"] == 2
 
-    # Verify database unchanged
-    stats = get_pipeline_stats(db_path=db_file)
-    assert stats["shortlisted"] == 0
-    assert stats["new"] == 2
-
-    # 2. Confirmation declined (user inputs 'n')
-    monkeypatch.setattr(
-        "sys.argv",
-        ["track", "--db", str(db_file), "set", "--all", "shortlisted"],
-    )
-    monkeypatch.setattr("builtins.input", lambda _: "n")
+    monkeypatch.setattr("sys.argv", args)
     track_main()
-    out = capsys.readouterr().out
-    assert "This will update 2 listing(s)" in out
-    assert "Aborted." in out
-
-    # Verify database still unchanged
-    stats = get_pipeline_stats(db_path=db_file)
-    assert stats["shortlisted"] == 0
-
-    # 3. Confirmation accepted (user inputs 'y')
-    monkeypatch.setattr(
-        "sys.argv",
-        ["track", "--db", str(db_file), "set", "--all", "shortlisted"],
-    )
-    monkeypatch.setattr("builtins.input", lambda _: "y")
-    track_main()
-    out = capsys.readouterr().out
-    assert "Successfully updated 2 listing(s) -> status: 'shortlisted'" in out
-
-    # Verify database updated
-    stats = get_pipeline_stats(db_path=db_file)
-    assert stats["shortlisted"] == 2
-
-
-def test_cli_track_set_all_with_yes_and_only_status(tmp_path: Path, monkeypatch, capsys):
-    db_file = tmp_path / "cli_yes_test.db"
-    init_db(db_file)
-
-    l1 = _create_sample_listing("d1", "Python Lead")
-    l2 = _create_sample_listing("d2", "AI Architect")
-    save_listings([l1, l2], db_path=db_file)
-    save_score(
-        source="test_src", id="d1",
-        score_data={"score": 9.0, "skills_match": 9.0, "experience_fit": 9.0, "role_fit": 9.0, "gaps": [], "reason": "fit"},
-        db_path=db_file,
-    )
-    save_score(
-        source="test_src", id="d2",
-        score_data={"score": 8.0, "skills_match": 8.0, "experience_fit": 8.0, "role_fit": 8.0, "gaps": [], "reason": "fit"},
-        db_path=db_file,
-    )
-
-    # Set d1 to 'shortlisted', d2 remains 'new'
-    set_pipeline_status("d1", "shortlisted", db_path=db_file)
-
-    # Use --all with --only-status shortlisted to transition only d1 to applied
-    monkeypatch.setattr(
-        "sys.argv",
-        [
-            "track",
-            "--db",
-            str(db_file),
-            "set",
-            "--all",
-            "applied",
-            "--only-status",
-            "shortlisted",
-            "--note",
-            "Auto applied to shortlisted",
-            "--yes",
-        ],
-    )
-    track_main()
-    out = capsys.readouterr().out
-    assert "Successfully updated 1 listing(s) -> status: 'applied'" in out
-    assert "(note: 'Auto applied to shortlisted')" in out
-
-    # Verify d1 is applied, d2 is still new
-    stats = get_pipeline_stats(db_path=db_file)
-    assert stats["applied"] == 1
-    assert stats["new"] == 1
-
-    applied_items = fetch_tracked_listings(status="applied", db_path=db_file)
-    assert applied_items[0]["id"] == "d1"
-    assert applied_items[0]["notes"] == "Auto applied to shortlisted"
-
+    assert "Successfully updated listing 'd1'" in capsys.readouterr().out
+    listings = {item["id"]: item for item in fetch_tracked_listings(db_path=db_file)}
+    assert listings["d1"]["pipeline_status"] == "applied"
+    assert listings["d1"]["notes"] == "Sent CV"
+    assert listings["d2"]["pipeline_status"] == "new"
