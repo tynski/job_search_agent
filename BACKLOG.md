@@ -1,12 +1,15 @@
 # Backlog
 
 ## Now
-- [ ] garbage collection - delete records older than 30 days
+- [ ] Garbage collection for listings older than 30 days. Define retention for tracked listings and duplicate links before deleting rows.
 - [ ] collect job_postings parallel with asyncio
 - [ ] company_boards.py is one monolith, split into smaller scripts
 
 ## Next
-- [ ] Refactor all code, check tests coverage, remove sensitive information from code
+- [ ] Use source-qualified listing identity in deduplication, digest links, and tracking. Cover same-title jobs, ID collisions, empty descriptions, and URL case sensitivity. Add a versioned migration and verify backup and restore with legacy and WAL fixtures.
+- [ ] Refresh changed listings and define freshness ordering. Test score invalidation on scoring-input changes and preservation of tracking history.
+- [ ] Cover collector outages, partial success, failed saves, and cooldown recovery.
+- [ ] Derive candidate claims and search terms from approved inputs. Test the cloud prompt, retry payload, and stored errors for sensitive data.
 - [ ] introduce CI/CD, make branch for everyfeature, add automatic tests
 - [ ] deploy solution to production, make it stand alone CLI, container?
 - [ ] CLI does not have help, what are the flags?
@@ -24,6 +27,7 @@
 - how about embeddings? should i introduce them?
 
 ## Done
+- [x] ENG-001 Engineering baseline audit, reproducible coverage, and a mocked two-run pipeline regression test
 - [x] Remove bulk updates from `agent.track set` and keep single-listing updates and previews
 - [x] Deduplicate remote listings with near-identical descriptions across sources before LLM scoring
 - [x] Add README.md, describe how to use agent

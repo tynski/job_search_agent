@@ -58,7 +58,7 @@ The agent runs as a sequential, multi-stage pipeline stored in a local SQLite da
 
 ## Requirements
 
-- **Python**: `3.14` (also compatible with `3.11+`)
+- **Python**: `3.14` (the engineering baseline was verified on `3.14.4`)
 - **Operating System**: Linux (tested on Ubuntu 24.04 / Debian)
 
 ---
@@ -314,7 +314,7 @@ job_search_agent/
 │   └── track.py             # Personal status tracking CLI
 ├── src/
 │   └── extract_profile.py   # Resume markdown parser
-├── tests/                   # Automated pytest suite (40+ unit & integration tests)
+├── tests/                   # Automated unit and integration tests
 ├── BACKLOG.md               # Task backlog and upcoming roadmap
 ├── GEMINI.md                # Project architecture & core principles
 ├── config.example.yaml      # Configuration template
@@ -326,13 +326,23 @@ job_search_agent/
 
 ### Running Tests
 
-Execute the complete test suite:
+Run the complete test suite with LiteLLM's bundled model metadata:
 
 ```bash
-pytest -v
+LITELLM_LOCAL_MODEL_COST_MAP=True python -m pytest -v
 ```
 
-All network calls and LLM completions in tests are mocked, requiring no external credentials or network connectivity.
+The tests use synthetic listings, temporary SQLite databases, and mocked collector or LLM calls. The pipeline smoke test runs the CLI twice and checks filtering, score reuse, digest output, and preservation of application tracking.
+
+Install the optional development requirements to measure line and branch coverage:
+
+```bash
+python -m pip install -r requirements-dev.txt
+LITELLM_LOCAL_MODEL_COST_MAP=True python -m coverage run --branch --source=agent,src -m pytest
+python -m coverage report -m
+```
+
+ENG-001 recorded 86 passing tests, 86.9% line coverage, and 67.2% branch coverage across `agent/` and `src/`.
 
 ---
 
