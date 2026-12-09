@@ -324,23 +324,19 @@ job_search_agent/
 └── pyproject.toml           # Pytest & project metadata
 ```
 
-### Running Tests
+### Continuous Integration and Local Tests
 
-Run the complete test suite with LiteLLM's bundled model metadata:
+GitHub Actions runs the complete test suite on Ubuntu with Python 3.14 for pushes to `master` and pull requests targeting `master`. A test failure fails the job. The Actions log shows the coverage report, including missing lines and branches.
 
-```bash
-LITELLM_LOCAL_MODEL_COST_MAP=True python -m pytest -v
-```
-
-The tests use synthetic listings, temporary SQLite databases, and mocked collector or LLM calls. The pipeline smoke test runs the CLI twice and checks filtering, score reuse, digest output, and preservation of application tracking.
-
-Install the optional development requirements to measure line and branch coverage:
+Run the same checks locally from the repository root in an activated Python 3.14 virtual environment.
 
 ```bash
 python -m pip install -r requirements-dev.txt
 LITELLM_LOCAL_MODEL_COST_MAP=True python -m coverage run --branch --source=agent,src -m pytest
 python -m coverage report -m
 ```
+
+The tests use synthetic listings, temporary SQLite databases, and mocked collector and LLM calls. The LiteLLM environment variable selects bundled model metadata. The suite can run with only tracked repository files and the installed dependencies.
 
 ENG-001 recorded 86 passing tests, 86.9% line coverage, and 67.2% branch coverage across `agent/` and `src/`.
 
