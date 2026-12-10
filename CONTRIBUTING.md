@@ -1,0 +1,81 @@
+# Development workflow
+
+`master` is the stable default branch. Work on one approved item from `BACKLOG.md` per branch. Start with a clean working tree and synchronize `master` before branching.
+
+```bash
+git status
+git switch master
+git pull --ff-only origin master
+git switch -c feature/ENG-XXX-description
+```
+
+Present the implementation plan and get maintainer approval before editing files. Use the backlog ID when available and a short description in the branch name.
+
+| Work | Branch pattern |
+| --- | --- |
+| Engineering feature | `feature/ENG-XXX-description` |
+| Data feature | `feature/DATA-XXX-description` |
+| Collector feature | `feature/COL-XXX-description` |
+| Bug fix | `fix/XXX-description` |
+| Refactor | `refactor/XXX-description` |
+| Documentation | `docs/XXX-description` |
+| Maintenance | `chore/XXX-description` |
+
+## Validate and commit
+
+Use an activated Python 3.14 virtual environment from the repository root.
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m ruff check .
+python -m ruff format --check .
+LITELLM_LOCAL_MODEL_COST_MAP=True python -m coverage run --branch --source=agent,src -m pytest
+python -m coverage report -m
+git status
+git diff
+```
+
+Stage only reviewed files and inspect the staged diff. Keep each commit coherent. Separate formatting, mechanical refactoring, and functional changes where practical. Begin the subject with the task ID when available, for example `ENG-004 Document Git development workflow` or `COL-001 Extract Greenhouse collector adapter`.
+
+```bash
+git add path/to/reviewed-file
+git diff --staged
+git commit -m "ENG-XXX Description"
+```
+
+## Publish and review
+
+Use an authenticated GitHub CLI or GitHub's web interface. For the CLI, copy the template and fill out the copy before creating the PR. Use `N/A` with a brief explanation where a section or checklist item does not apply.
+
+```bash
+git push -u origin HEAD
+pr_body=$(mktemp)
+cp .github/pull_request_template.md "$pr_body"
+${EDITOR:-vi} "$pr_body"
+gh pr create --base master --title "ENG-XXX Description" --body-file "$pr_body"
+rm "$pr_body"
+gh pr checks --watch
+gh pr diff
+gh pr view
+```
+
+Review the diff, resolve review conversations, and confirm the GitHub Actions `test` check passed for the current PR head. Obtain explicit maintainer approval before merging. For a solo maintainer, record the approval in the review discussion or task conversation.
+
+```bash
+gh pr merge --squash --delete-branch --subject "ENG-XXX Description"
+git switch master
+git pull --ff-only origin master
+```
+
+## Recover safely
+
+- **Failed CI.** Read the failed step, reproduce it locally, and push a fix on the same feature branch. Rerun a job if its failure was transient. Recheck CI on the latest head before requesting merge approval.
+- **Merge conflict.** Start with a clean feature branch, run `git fetch origin`, then merge `origin/master` into the feature branch. Resolve and review conflicts, rerun checks, and push. Use `git merge --abort` to abandon the in-progress merge. Never force-push `master`.
+- **Abandoned branch.** Close the PR with the reason and preserve any commits or uncommitted changes you need. Remove the remote or local branch only after confirming the work can be discarded. A refusal from `git branch -d` means Git did not find the branch history merged into its comparison branch. Verify the work before any forced deletion, including after a squash merge.
+- **Broken master.** Open a revert or repair PR and use the normal review and CI path. If a stale required check blocks the repair, the maintainer can explicitly authorize a temporary settings change, record it, and restore and verify the requirement as soon as the repair passes.
+
+## GitHub settings
+
+The maintainer must explicitly approve settings changes. Under **Settings → General → Pull Requests**, enable squash merging with the PR title as the default squash message, disable merge commits and rebase merging, enable automatic deletion of merged head branches, and keep auto-merge disabled.
+
+Under **Settings → Branches**, configure a classic rule targeting `master`. Require a PR with zero required approving reviews, require the GitHub Actions `test` check, require conversation resolution and linear history, and enable **Do not allow bypassing the above settings**. Keep the up-to-date branch requirement, force pushes, and branch deletion disabled. Verify the saved rule and check source in GitHub before treating protection as active.

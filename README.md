@@ -326,6 +326,8 @@ job_search_agent/
 
 ### Continuous Integration and Local Tests
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branch naming, pull requests, and the maintainer-approved merge workflow.
+
 GitHub Actions runs Ruff lint and formatting checks, then runs the complete test suite on Ubuntu with Python 3.14 for pushes to `master` and pull requests targeting `master`. Any failed check fails the job. The Actions log shows the coverage report, including missing lines and branches.
 
 Run the same checks locally from the repository root in an activated Python 3.14 virtual environment.
