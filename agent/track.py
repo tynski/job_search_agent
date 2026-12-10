@@ -1,8 +1,8 @@
 """CLI for personal pipeline status tracking."""
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from agent.digest import format_listing_block
 from agent.storage import (
@@ -12,7 +12,6 @@ from agent.storage import (
     find_listings_by_query,
     get_pipeline_stats,
     init_db,
-    migrate_tracking_columns,
     set_pipeline_status_by_query,
 )
 
@@ -56,7 +55,9 @@ def cmd_set(args: argparse.Namespace) -> None:
     status = args.status.lower().strip()
 
     if status not in VALID_PIPELINE_STATUSES:
-        print(f"Error: Invalid status '{status}'. Must be one of: {sorted(VALID_PIPELINE_STATUSES)}")
+        print(
+            f"Error: Invalid status '{status}'. Must be one of: {sorted(VALID_PIPELINE_STATUSES)}"
+        )
         sys.exit(1)
 
     note_str = f" (note: '{args.note}')" if args.note is not None else ""
@@ -136,14 +137,20 @@ def main() -> None:
     list_parser.set_defaults(func=cmd_list)
 
     # Subcommand: find
-    find_parser = subparsers.add_parser("find", help="Find listings by company name, title, or ID keyword.")
-    find_parser.add_argument("query", type=str, help="Search keyword (e.g. company name, title, or ID snippet).")
+    find_parser = subparsers.add_parser(
+        "find", help="Find listings by company name, title, or ID keyword."
+    )
+    find_parser.add_argument(
+        "query", type=str, help="Search keyword (e.g. company name, title, or ID snippet)."
+    )
     find_parser.set_defaults(func=cmd_find)
 
     # Subcommand: set
     set_parser = subparsers.add_parser("set", help="Set pipeline tracking status for one listing.")
     set_parser.add_argument("listing_id", help="Listing ID or a unique search term.")
-    set_parser.add_argument("status", help="Tracking status: " + ", ".join(sorted(VALID_PIPELINE_STATUSES)))
+    set_parser.add_argument(
+        "status", help="Tracking status: " + ", ".join(sorted(VALID_PIPELINE_STATUSES))
+    )
     set_parser.add_argument("--note", help="Optional note to attach to the listing.")
     set_parser.add_argument(
         "--dry-run",
@@ -153,7 +160,9 @@ def main() -> None:
     set_parser.set_defaults(func=cmd_set)
 
     # Subcommand: stats
-    stats_parser = subparsers.add_parser("stats", help="Display statistics of pipeline tracking statuses.")
+    stats_parser = subparsers.add_parser(
+        "stats", help="Display statistics of pipeline tracking statuses."
+    )
     stats_parser.set_defaults(func=cmd_stats)
 
     args = parser.parse_args()

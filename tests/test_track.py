@@ -1,12 +1,13 @@
 """Tests for Step 4: personal pipeline tracking status."""
 
-from pathlib import Path
-import pytest
 import sqlite3
+from pathlib import Path
 
+import pytest
+
+from agent.digest import format_digest_table
 from agent.models import Listing
 from agent.storage import (
-    count_listings,
     fetch_top_scored_listings,
     fetch_tracked_listings,
     get_db_connection,
@@ -17,7 +18,6 @@ from agent.storage import (
     save_score,
     set_pipeline_status,
 )
-from agent.digest import format_digest_table
 from agent.track import main as track_main
 
 
@@ -39,7 +39,7 @@ def _create_sample_listing(listing_id: str, title: str = "Test Job") -> Listing:
 
 def test_migrate_tracking_columns(tmp_path: Path):
     db_file = tmp_path / "legacy_jobs.db"
-    
+
     # 1. Non-existent db returns 0
     assert migrate_tracking_columns(tmp_path / "non_existent.db") == 0
 
@@ -100,7 +100,9 @@ def test_set_pipeline_status(tmp_path: Path):
     save_listings([l1], db_path=db_file)
 
     # 1. Update to shortlisted with notes
-    ok = set_pipeline_status("job-1", "shortlisted", notes="Reach out to recruiter", db_path=db_file)
+    ok = set_pipeline_status(
+        "job-1", "shortlisted", notes="Reach out to recruiter", db_path=db_file
+    )
     assert ok is True
 
     items = fetch_tracked_listings(status="shortlisted", db_path=db_file)
@@ -177,8 +179,8 @@ def test_digest_excludes_applied_replied_rejected(tmp_path: Path):
 
     # 5 listings scored with various pipeline statuses
     for i in range(1, 6):
-        l = _create_sample_listing(f"offer-{i}", f"Title {i}")
-        save_listings([l], db_path=db_file)
+        listing = _create_sample_listing(f"offer-{i}", f"Title {i}")
+        save_listings([listing], db_path=db_file)
         save_score(
             source="test_src",
             id=f"offer-{i}",
@@ -309,9 +311,45 @@ def test_find_and_smart_set_with_all_flag(tmp_path: Path, monkeypatch, capsys):
     db_file = tmp_path / "smart_test.db"
     init_db(db_file)
 
-    l1 = Listing(id="cog-lodz", source="nfj", title="Python Engineer", company="Cognitiva", location="Lodz", remote=True, work_type="b2b", salary="20k", description="", url="", posted_at="")
-    l2 = Listing(id="cog-waw", source="nfj", title="Python Engineer", company="Cognitiva", location="Warsaw", remote=True, work_type="b2b", salary="20k", description="", url="", posted_at="")
-    l3 = Listing(id="other-job", source="jjit", title="Data Engineer", company="Acme Corp", location="Krakow", remote=False, work_type="b2b", salary="22k", description="", url="", posted_at="")
+    l1 = Listing(
+        id="cog-lodz",
+        source="nfj",
+        title="Python Engineer",
+        company="Cognitiva",
+        location="Lodz",
+        remote=True,
+        work_type="b2b",
+        salary="20k",
+        description="",
+        url="",
+        posted_at="",
+    )
+    l2 = Listing(
+        id="cog-waw",
+        source="nfj",
+        title="Python Engineer",
+        company="Cognitiva",
+        location="Warsaw",
+        remote=True,
+        work_type="b2b",
+        salary="20k",
+        description="",
+        url="",
+        posted_at="",
+    )
+    l3 = Listing(
+        id="other-job",
+        source="jjit",
+        title="Data Engineer",
+        company="Acme Corp",
+        location="Krakow",
+        remote=False,
+        work_type="b2b",
+        salary="22k",
+        description="",
+        url="",
+        posted_at="",
+    )
     save_listings([l1, l2, l3], db_path=db_file)
 
     # 1. find_listings_by_query
@@ -320,12 +358,16 @@ def test_find_and_smart_set_with_all_flag(tmp_path: Path, monkeypatch, capsys):
     assert {m["id"] for m in matches} == {"cog-lodz", "cog-waw"}
 
     # 2. set_pipeline_status_by_query: multiple matches without match_all
-    count, matched = set_pipeline_status_by_query("cognitiva", "applied", match_all=False, db_path=db_file)
+    count, matched = set_pipeline_status_by_query(
+        "cognitiva", "applied", match_all=False, db_path=db_file
+    )
     assert count == 0
     assert len(matched) == 2
 
     # 3. set_pipeline_status_by_query: multiple matches with match_all
-    count, matched = set_pipeline_status_by_query("cognitiva", "applied", notes="Applied batch", match_all=True, db_path=db_file)
+    count, matched = set_pipeline_status_by_query(
+        "cognitiva", "applied", notes="Applied batch", match_all=True, db_path=db_file
+    )
     assert count == 2
     assert len(matched) == 2
 

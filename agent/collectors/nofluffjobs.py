@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 from typing import Any, Optional
+
 import requests
 
 from agent.collectors.base import BaseCollector

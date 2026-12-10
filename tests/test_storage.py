@@ -1,6 +1,7 @@
 """Tests for SQLite storage and deduplication."""
 
 from pathlib import Path
+
 from agent.models import Listing
 from agent.storage import count_listings, fetch_listings, init_db, save_listings
 

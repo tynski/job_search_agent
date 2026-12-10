@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from typing import Any
+
 import yaml
 
 DEFAULT_CONFIG_PATH = Path("config.yaml")
@@ -94,7 +95,9 @@ def load_scoring_config(
     seed_raw = scoring_cfg.get("seed", 42)
     seed = int(seed_raw) if seed_raw is not None else 42
 
-    model = scoring_cfg.get("model") or scoring_cfg.get("primary_model", "gemini/gemini-3.5-flash-lite")
+    model = scoring_cfg.get("model") or scoring_cfg.get(
+        "primary_model", "gemini/gemini-3.5-flash-lite"
+    )
     num_retries = int(scoring_cfg.get("num_retries", 3))
     retry_backoff = float(scoring_cfg.get("retry_backoff", 2.0))
     max_attempts = int(scoring_cfg.get("max_attempts", 3))
@@ -168,12 +171,14 @@ def load_companies_config(config_path: Path | str = DEFAULT_CONFIG_PATH) -> dict
             board_id = str(entry.get("board_id") or "").strip()
             region = str(entry.get("region") or "").strip().lower() or None
             if name and ats and board_id:
-                companies.append({
-                    "name": name,
-                    "ats": ats,
-                    "board_id": board_id,
-                    "region": region,
-                })
+                companies.append(
+                    {
+                        "name": name,
+                        "ats": ats,
+                        "board_id": board_id,
+                        "region": region,
+                    }
+                )
 
     cb_cfg = config_data.get("collectors", {}).get("company_boards", {})
     filter_cfg = config_data.get("filter", {})
@@ -196,5 +201,3 @@ def load_dedup_config(config_path: Path | str = DEFAULT_CONFIG_PATH) -> dict[str
         "similarity_threshold": float(dedup_cfg.get("similarity_threshold", 0.85)),
         "shingle_size": int(dedup_cfg.get("shingle_size", 5)),
     }
-
-

@@ -5,14 +5,13 @@ after the rule-based filter and before LLM scoring to save tokens and avoid
 redundant evaluations.
 """
 
-from collections import defaultdict
-from datetime import datetime
 import html
 import logging
-from pathlib import Path
 import re
 import shutil
 import sys
+from collections import defaultdict
+from pathlib import Path
 from typing import Any, Optional
 
 from agent.config import DEFAULT_CONFIG_PATH, load_dedup_config
@@ -44,7 +43,6 @@ LEGAL_SUFFIXES_REGEX = re.compile(
     r"(?:\b|\s)(?:" + "|".join(LEGAL_SUFFIXES_PATTERNS) + r")(?=\s|[.,;]|$)",
     re.IGNORECASE,
 )
-
 
 
 def normalize_company(company: Optional[str]) -> str:
@@ -151,11 +149,11 @@ def deduplicate_listings_group(
     - If a candidate matches a scored listing, the scored listing is canonical.
     - Otherwise, earliest posted_at among candidates is canonical.
     """
-    candidates = [l for l in group_listings if l["status"] == "passed"]
+    candidates = [listing for listing in group_listings if listing["status"] == "passed"]
     if not candidates:
         return []
 
-    scored_targets = [l for l in group_listings if l["status"] == "scored"]
+    scored_targets = [listing for listing in group_listings if listing["status"] == "scored"]
 
     # Precompute normalized descriptions and shingles
     processed_items: dict[str, dict[str, Any]] = {}
@@ -235,7 +233,7 @@ def run_dedup(
     Backs up database first and marks duplicates in SQLite.
     """
     db_file = Path(db_path)
-    print(f"=== Job Search Duplicate Detection Run ===")
+    print("=== Job Search Duplicate Detection Run ===")
     print(f"Database target: {db_file}")
 
     init_db(db_file)
@@ -253,7 +251,7 @@ def run_dedup(
     # 2. Fetch candidate listings
     only_remote = cfg["only_remote"]
     candidates_and_targets = fetch_dedup_candidates(only_remote=only_remote, db_path=db_file)
-    passed_count = sum(1 for l in candidates_and_targets if l["status"] == "passed")
+    passed_count = sum(1 for listing in candidates_and_targets if listing["status"] == "passed")
     print(
         f"Evaluating {passed_count} 'passed' listing(s) "
         f"({'remote only' if only_remote else 'all work types'})..."
@@ -300,7 +298,7 @@ def run_dedup(
             canonical_set.add(canon["id"])
 
     # 5. Print summary
-    print(f"\nDuplicate Detection Summary:")
+    print("\nDuplicate Detection Summary:")
     print(f"  Passed listings evaluated: {passed_count}")
     print(f"  Duplicates found & marked: {total_dupes}")
     print(f"  Canonical listings kept:   {len(canonical_set)}")

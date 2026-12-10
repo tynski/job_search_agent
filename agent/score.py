@@ -1,13 +1,14 @@
 """LLM Scoring module using LiteLLM with fallback and retry resilience."""
 
 import json
-from pathlib import Path
 import re
 import sys
 import time
+from pathlib import Path
 from typing import Any, Optional
-from dotenv import load_dotenv
+
 import litellm
+from dotenv import load_dotenv
 
 from agent.config import load_scoring_config, load_text
 from agent.models import Listing
@@ -45,11 +46,13 @@ _LOCAL_PHONE_RE = re.compile(
 
 class FatalScoringError(Exception):
     """Fatal error (authentication, 404, invalid model) that aborts the run immediately."""
+
     pass
 
 
 class DailyQuotaExceeded(Exception):
     """Daily LLM quota exhausted; stops the scoring run gracefully without retrying."""
+
     pass
 
 
@@ -63,9 +66,7 @@ class RateLimiter:
         sleep_fn: Any = None,
     ) -> None:
         self.min_interval = (
-            60.0 / requests_per_minute
-            if requests_per_minute and requests_per_minute > 0
-            else 0.0
+            60.0 / requests_per_minute if requests_per_minute and requests_per_minute > 0 else 0.0
         )
         self._clock = clock
         self._sleep = sleep_fn
@@ -141,17 +142,29 @@ def is_fatal_error(exc: Exception) -> bool:
         return False
     if isinstance(exc, FatalScoringError):
         return True
-    if isinstance(exc, (
-        litellm.exceptions.AuthenticationError,
-        litellm.exceptions.NotFoundError,
-        litellm.exceptions.PermissionDeniedError,
-    )):
+    if isinstance(
+        exc,
+        (
+            litellm.exceptions.AuthenticationError,
+            litellm.exceptions.NotFoundError,
+            litellm.exceptions.PermissionDeniedError,
+        ),
+    ):
         return True
     status_code = getattr(exc, "status_code", None)
     if status_code in (401, 403, 404):
         return True
     msg = str(exc).lower()
-    if any(k in msg for k in ["missing gemini api key", "missing api key", "invalid api key", "not_found", "is no longer available"]):
+    if any(
+        k in msg
+        for k in [
+            "missing gemini api key",
+            "missing api key",
+            "invalid api key",
+            "not_found",
+            "is no longer available",
+        ]
+    ):
         if not any(trans in msg for trans in ["503", "429", "timeout"]):
             return True
     return False
@@ -234,8 +247,8 @@ Expected JSON format:
 Title: {listing.title}
 Company: {listing.company}
 Location: {listing.location} (Remote: {listing.remote})
-Work Type: {listing.work_type or 'Not specified'}
-Salary: {listing.salary or 'Not specified'}
+Work Type: {listing.work_type or "Not specified"}
+Salary: {listing.salary or "Not specified"}
 Description:
 {listing.description}
 
@@ -315,7 +328,7 @@ def _execute_completion(
             if is_fatal_error(e):
                 raise
             if attempt < num_retries:
-                sleep_sec = retry_backoff * (2 ** attempt)
+                sleep_sec = retry_backoff * (2**attempt)
                 time.sleep(sleep_sec)
     if last_exc:
         raise last_exc
@@ -469,7 +482,7 @@ def run_scoring(
     profile_path: Path = Path("data/profile.yaml"),
     resume_path: Path = Path("data/resume.md"),
 ) -> None:
-    print(f"=== Job Search LLM Scoring Run ===")
+    print("=== Job Search LLM Scoring Run ===")
     print(f"Database: {db_path}")
 
     init_db(db_path)
@@ -513,7 +526,9 @@ def run_scoring(
     )
     if not unscored:
         if skipped_max_attempts > 0:
-            print(f"Notice: {skipped_max_attempts} listing(s) skipped because they exceeded max attempts ({max_attempts}).")
+            print(
+                f"Notice: {skipped_max_attempts} listing(s) skipped because they exceeded max attempts ({max_attempts})."
+            )
         print("No passed listings require scoring.")
         return
 
@@ -524,7 +539,11 @@ def run_scoring(
     total_cost = 0.0
 
     for idx, listing in enumerate(unscored, start=1):
-        print(f"[{idx}/{len(unscored)}] Scoring '{listing.title}' ({listing.company})...", end=" ", flush=True)
+        print(
+            f"[{idx}/{len(unscored)}] Scoring '{listing.title}' ({listing.company})...",
+            end=" ",
+            flush=True,
+        )
         try:
             score_data, p_tokens, c_tokens, cost = score_listing(
                 listing=listing,
@@ -571,12 +590,14 @@ def run_scoring(
             )
             print(f"failed! ({err_type}: {e}) - listing status remains 'passed'")
 
-    print(f"\nScoring Summary:")
+    print("\nScoring Summary:")
     print(f"  Successfully scored: {scored_count}")
     print(f"  Transient failures:  {failed_count}")
     if skipped_max_attempts > 0:
         print(f"  Skipped (>{max_attempts} failed attempts): {skipped_max_attempts}")
-    print(f"  Tokens used:         {total_prompt_tokens + total_completion_tokens} (prompt: {total_prompt_tokens}, completion: {total_completion_tokens})")
+    print(
+        f"  Tokens used:         {total_prompt_tokens + total_completion_tokens} (prompt: {total_prompt_tokens}, completion: {total_completion_tokens})"
+    )
     if total_cost > 0.0:
         print(f"  Estimated cost:      ${total_cost:.5f}")
 

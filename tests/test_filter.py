@@ -1,6 +1,7 @@
 """Tests for rule-based filter."""
 
 from pathlib import Path
+
 from agent.filter import evaluate_listing
 from agent.models import Listing
 from agent.storage import fetch_listings, init_db, save_listings, update_listing_status
@@ -43,7 +44,15 @@ def get_mock_filter_config():
             "keywords": ["unpaid", "volunteering"],
         },
         "salary": {"min_pln": 10000},
-        "include_keywords": ["Python", "SQL", "Data Engineer", "Solutions Engineer", "ETL", "Azure", "AWS"],
+        "include_keywords": [
+            "Python",
+            "SQL",
+            "Data Engineer",
+            "Solutions Engineer",
+            "ETL",
+            "Azure",
+            "AWS",
+        ],
     }
 
 
@@ -231,7 +240,9 @@ def test_db_filter_status_update(tmp_path: Path):
     assert len(new_items) == 1
 
     # Update to passed
-    update_listing_status(source="test", id="item-1", status="passed", rejection_reason=None, db_path=db_file)
+    update_listing_status(
+        source="test", id="item-1", status="passed", rejection_reason=None, db_path=db_file
+    )
     assert len(fetch_listings(db_path=db_file, status="new")) == 0
     passed_items = fetch_listings(db_path=db_file, status="passed")
     assert len(passed_items) == 1

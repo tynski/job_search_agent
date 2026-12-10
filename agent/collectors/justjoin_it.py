@@ -1,6 +1,7 @@
 """Just Join IT collector using public candidate API."""
 
 from typing import Any, Optional
+
 import requests
 
 from agent.collectors.base import BaseCollector
@@ -84,11 +85,17 @@ class JustJoinITCollector(BaseCollector):
         for category in self.categories:
             params = {"category": category, "page": 1, "perPage": 50}
             try:
-                resp = requests.get(self.BASE_URL, headers=headers, params=params, timeout=self.timeout)
+                resp = requests.get(
+                    self.BASE_URL, headers=headers, params=params, timeout=self.timeout
+                )
                 if resp.status_code != 200:
                     continue
                 data = resp.json()
-                items = data.get("data", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
+                items = (
+                    data.get("data", [])
+                    if isinstance(data, dict)
+                    else (data if isinstance(data, list) else [])
+                )
                 for item in items:
                     listing = self.normalize(item)
                     if listing.id and listing.id not in seen_ids:

@@ -70,8 +70,11 @@ def _make_listing(location: str, remote: bool = False) -> Listing:
 
 # ---- Per-ATS normalization ----
 
+
 def test_greenhouse_normalize():
-    listing = CompanyBoardsCollector.normalize_greenhouse(_load("greenhouse_jobs.json")["jobs"][0], "Vaulttec")
+    listing = CompanyBoardsCollector.normalize_greenhouse(
+        _load("greenhouse_jobs.json")["jobs"][0], "Vaulttec"
+    )
     assert listing.source == "company:Vaulttec"
     assert listing.title == "Senior Data Engineer"
     assert listing.location == "Warszawa, Poland"
@@ -123,6 +126,7 @@ def test_smartrecruiters_normalize():
 
 # ---- Fetch: documented endpoints, User-Agent header, 404 handling ----
 
+
 def test_fetch_greenhouse_uses_documented_endpoint(tmp_path, monkeypatch):
     calls = {}
 
@@ -162,6 +166,7 @@ def test_fetch_returns_empty_on_empty_board(tmp_path, monkeypatch):
 
 # ---- Location filter ----
 
+
 def test_location_filter():
     cfg = {
         "allowed_countries_and_cities": ["warszawa", "remote", "eu"],
@@ -173,6 +178,7 @@ def test_location_filter():
 
 
 # ---- End-to-end collect via fixtures ----
+
 
 def _fake_get_dispatch(monkeypatch):
     def fake_get(url, params=None, headers=None, timeout=None):
@@ -204,10 +210,15 @@ def test_collect_end_to_end(tmp_path, monkeypatch):
     collector = CompanyBoardsCollector(config_path=config, db_path=db_path)
     listings = collector.collect()
 
-    sources = {l.source for l in listings}
-    assert sources == {"company:Vaulttec", "company:FictionalCo", "company:AshbyCo", "company:SR Co"}
+    sources = {listing.source for listing in listings}
+    assert sources == {
+        "company:Vaulttec",
+        "company:FictionalCo",
+        "company:AshbyCo",
+        "company:SR Co",
+    }
     assert len(listings) == 6  # 2 Greenhouse (incl. remote) + 1 Lever + 1 Ashby + 2 SmartRecruiters
-    sr_remote = [l for l in listings if l.title == "DevOps Engineer (remote)"]
+    sr_remote = [listing for listing in listings if listing.title == "DevOps Engineer (remote)"]
     assert sr_remote and sr_remote[0].remote is True
 
 
@@ -218,7 +229,9 @@ def test_collect_dedups_by_url(tmp_path, monkeypatch):
         "agent.collectors.company_boards.requests.get",
         lambda *a, **k: FakeResponse(200, data),
     )
-    config = _write_config(tmp_path, [{"name": "Vaulttec", "ats": "greenhouse", "board_id": "vaulttec"}])
+    config = _write_config(
+        tmp_path, [{"name": "Vaulttec", "ats": "greenhouse", "board_id": "vaulttec"}]
+    )
     collector = CompanyBoardsCollector(config_path=config, db_path=tmp_path / "jobs.db")
     assert len(collector.collect()) == 1
 
@@ -241,14 +254,17 @@ def test_404_continues_with_other_companies(tmp_path, monkeypatch):
     )
     collector = CompanyBoardsCollector(config_path=config, db_path=tmp_path / "jobs.db")
     listings = collector.collect()
-    assert [l.source for l in listings] == ["company:FictionalCo"]
+    assert [listing.source for listing in listings] == ["company:FictionalCo"]
 
 
 # ---- Cooldown ----
 
+
 def test_cooldown_skips_run(tmp_path, monkeypatch):
     _fake_get_dispatch(monkeypatch)
-    config = _write_config(tmp_path, [{"name": "Vaulttec", "ats": "greenhouse", "board_id": "vaulttec"}])
+    config = _write_config(
+        tmp_path, [{"name": "Vaulttec", "ats": "greenhouse", "board_id": "vaulttec"}]
+    )
     db_path = tmp_path / "jobs.db"
     record_collector_run("company_boards", db_path=db_path)
     collector = CompanyBoardsCollector(config_path=config, db_path=db_path)
@@ -257,7 +273,9 @@ def test_cooldown_skips_run(tmp_path, monkeypatch):
 
 def test_force_bypasses_cooldown(tmp_path, monkeypatch):
     _fake_get_dispatch(monkeypatch)
-    config = _write_config(tmp_path, [{"name": "Vaulttec", "ats": "greenhouse", "board_id": "vaulttec"}])
+    config = _write_config(
+        tmp_path, [{"name": "Vaulttec", "ats": "greenhouse", "board_id": "vaulttec"}]
+    )
     db_path = tmp_path / "jobs.db"
     record_collector_run("company_boards", db_path=db_path)
     collector = CompanyBoardsCollector(config_path=config, db_path=db_path, force=True)
@@ -266,14 +284,18 @@ def test_force_bypasses_cooldown(tmp_path, monkeypatch):
 
 def test_no_previous_run_collects(tmp_path, monkeypatch):
     _fake_get_dispatch(monkeypatch)
-    config = _write_config(tmp_path, [{"name": "Vaulttec", "ats": "greenhouse", "board_id": "vaulttec"}])
+    config = _write_config(
+        tmp_path, [{"name": "Vaulttec", "ats": "greenhouse", "board_id": "vaulttec"}]
+    )
     collector = CompanyBoardsCollector(config_path=config, db_path=tmp_path / "jobs.db")
     assert len(collector.collect()) == 2
 
 
 def test_collect_records_run(tmp_path, monkeypatch):
     _fake_get_dispatch(monkeypatch)
-    config = _write_config(tmp_path, [{"name": "Vaulttec", "ats": "greenhouse", "board_id": "vaulttec"}])
+    config = _write_config(
+        tmp_path, [{"name": "Vaulttec", "ats": "greenhouse", "board_id": "vaulttec"}]
+    )
     db_path = tmp_path / "jobs.db"
     collector = CompanyBoardsCollector(config_path=config, db_path=db_path)
     collector.collect()
@@ -282,15 +304,14 @@ def test_collect_records_run(tmp_path, monkeypatch):
 
 # ---- Regression tests for fixed issues ----
 
+
 def test_regression_lever_epoch_ms_and_lists():
     raw = {
         "id": "lever-123",
         "text": "Backend Engineer",
         "hostedUrl": "https://jobs.lever.co/acme/lever-123",
         "descriptionPlain": "Main intro text.",
-        "lists": [
-            {"text": "Requirements:", "content": "<li>Python 3.14</li>"}
-        ],
+        "lists": [{"text": "Requirements:", "content": "<li>Python 3.14</li>"}],
         "additionalPlain": "Perks: remote budget.",
         "categories": {"location": "Remote"},
         "workplaceType": "remote",
@@ -373,7 +394,7 @@ def test_regression_non_fatal_warning_logs_company_and_ats(tmp_path, monkeypatch
     listings = collector.collect()
 
     assert len(listings) == 2
-    assert all(l.source == "company:GoodCo" for l in listings)
+    assert all(listing.source == "company:GoodCo" for listing in listings)
     # Ensure log record mentions company and ATS
     warning_records = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert any("FailCo" in msg and "greenhouse" in msg and "500" in msg for msg in warning_records)

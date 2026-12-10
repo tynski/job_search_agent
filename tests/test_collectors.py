@@ -43,5 +43,7 @@ def test_nofluffjobs_normalization():
     assert listing.work_type == "b2b"
     assert "24,000 - 30,000 PLN (b2b)" in listing.salary
     assert "Python" in listing.description
-    assert "https://nofluffjobs.com/job/senior-python-backend-developer-dataflow-tech" in listing.url
+    assert (
+        "https://nofluffjobs.com/job/senior-python-backend-developer-dataflow-tech" in listing.url
+    )
     assert listing.posted_at.startswith("2024-") or listing.posted_at.startswith("202")

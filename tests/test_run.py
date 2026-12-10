@@ -1,8 +1,8 @@
 """Exercise the pipeline CLI with a temporary database and mocked services."""
 
-from dataclasses import replace
 import json
 import sys
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -27,7 +27,9 @@ def test_pipeline_filters_scores_and_preserves_tracking_on_rerun(tmp_path, monke
     (data_dir / "profile.yaml").write_text(
         "targets:\n  roles: [Python Engineer]\n", encoding="utf-8"
     )
-    (data_dir / "resume.md").write_text("# Synthetic resume\nPython development\n", encoding="utf-8")
+    (data_dir / "resume.md").write_text(
+        "# Synthetic resume\nPython development\n", encoding="utf-8"
+    )
     db_path = tmp_path / "pipeline.sqlite"
     monkeypatch.setattr(sys, "argv", ["agent.run", "--db", str(db_path), "--limit", "1"])
 
@@ -50,13 +52,15 @@ def test_pipeline_filters_scores_and_preserves_tracking_on_rerun(tmp_path, monke
     monkeypatch.setattr(JustJoinITCollector, "collect", lambda self: [match, rejected])
     monkeypatch.setattr(NoFluffJobsCollector, "collect", lambda self: [])
     monkeypatch.setattr(CompanyBoardsCollector, "collect", lambda self: [])
-    content = json.dumps({
-        "skills_match": 8,
-        "experience_fit": 8,
-        "role_fit": 8,
-        "gaps": [],
-        "reason": "Matches the synthetic profile.",
-    })
+    content = json.dumps(
+        {
+            "skills_match": 8,
+            "experience_fit": 8,
+            "role_fit": 8,
+            "gaps": [],
+            "reason": "Matches the synthetic profile.",
+        }
+    )
     response = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
 
     def complete(**kwargs):
