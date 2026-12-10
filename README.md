@@ -326,14 +326,23 @@ job_search_agent/
 
 ### Continuous Integration and Local Tests
 
-GitHub Actions runs the complete test suite on Ubuntu with Python 3.14 for pushes to `master` and pull requests targeting `master`. A test failure fails the job. The Actions log shows the coverage report, including missing lines and branches.
+GitHub Actions runs Ruff lint and formatting checks, then runs the complete test suite on Ubuntu with Python 3.14 for pushes to `master` and pull requests targeting `master`. Any failed check fails the job. The Actions log shows the coverage report, including missing lines and branches.
 
 Run the same checks locally from the repository root in an activated Python 3.14 virtual environment.
 
 ```bash
 python -m pip install -r requirements-dev.txt
+python -m ruff check .
+python -m ruff format --check .
 LITELLM_LOCAL_MODEL_COST_MAP=True python -m coverage run --branch --source=agent,src -m pytest
 python -m coverage report -m
+```
+
+To apply safe lint fixes and format files locally, run the following and review the diff before committing.
+
+```bash
+python -m ruff check . --fix
+python -m ruff format .
 ```
 
 The tests use synthetic listings, temporary SQLite databases, and mocked collector and LLM calls. The LiteLLM environment variable selects bundled model metadata. The suite can run with only tracked repository files and the installed dependencies.
