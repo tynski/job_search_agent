@@ -1,6 +1,7 @@
 # Backlog
 
 ## Now
+- [ ] ENG-003 Automated code quality with Ruff. In progress.
 - [ ] Garbage collection for listings older than 30 days. Define retention for tracked listings and duplicate links before deleting rows.
 - [ ] collect job_postings parallel with asyncio
 - [ ] company_boards.py is one monolith, split into smaller scripts
