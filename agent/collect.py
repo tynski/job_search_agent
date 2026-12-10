@@ -10,17 +10,23 @@ from agent.storage import count_listings, init_db, save_listings
 
 DEFAULT_DB = Path("data/jobs.db")
 
+
 # source_name -> factory, so --source matches collector.source_name.
 def _collectors(db_path: Path, force: bool = False):
     return {
         "justjoin_it": ("JustJoinIT", lambda: JustJoinITCollector()),
         "nofluffjobs": ("NoFluffJobs", lambda: NoFluffJobsCollector()),
-        "company_boards": ("CompanyBoards", lambda: CompanyBoardsCollector(db_path=db_path, force=force)),
+        "company_boards": (
+            "CompanyBoards",
+            lambda: CompanyBoardsCollector(db_path=db_path, force=force),
+        ),
     }
 
 
-def run_collection(db_path: Path = DEFAULT_DB, source: str | None = None, force: bool = False) -> None:
-    print(f"=== Job Search Collection Run ===")
+def run_collection(
+    db_path: Path = DEFAULT_DB, source: str | None = None, force: bool = False
+) -> None:
+    print("=== Job Search Collection Run ===")
     print(f"Database target: {db_path}")
     init_db(db_path)
 
@@ -50,7 +56,7 @@ def run_collection(db_path: Path = DEFAULT_DB, source: str | None = None, force:
             print(f"failed! Error: {e}")
 
     total_in_db = count_listings(db_path=db_path)
-    print(f"\nCollection Summary:")
+    print("\nCollection Summary:")
     print(f"  New listings added:       {total_new}")
     print(f"  Duplicate listings skipped:{total_dupes}")
     print(f"  Total listings in DB:     {total_in_db}")
@@ -59,15 +65,19 @@ def run_collection(db_path: Path = DEFAULT_DB, source: str | None = None, force:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Collect job listings from job boards.")
     parser.add_argument(
-        "db_path", nargs="?", default=None,
+        "db_path",
+        nargs="?",
+        default=None,
         help="SQLite database path (default: data/jobs.db)",
     )
     parser.add_argument(
-        "--source", default=None,
+        "--source",
+        default=None,
         help="Run only this source (e.g. justjoin_it, nofluffjobs, company_boards)",
     )
     parser.add_argument(
-        "--force", action="store_true",
+        "--force",
+        action="store_true",
         help="Bypass the company_boards cooldown check",
     )
     args = parser.parse_args()

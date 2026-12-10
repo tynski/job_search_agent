@@ -1,28 +1,25 @@
 """Tests for LLM scoring and terminal digest (mocking LiteLLM)."""
 
-import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
-from litellm.exceptions import AuthenticationError, NotFoundError, RateLimitError, ServiceUnavailableError
+
 import pytest
+from litellm.exceptions import AuthenticationError, RateLimitError, ServiceUnavailableError
 
 from agent.digest import format_digest_table
 from agent.models import Listing
 from agent.score import (
-    DailyQuotaExceeded,
     FatalScoringError,
     RateLimiter,
     _execute_completion,
     _parse_and_validate_score_json,
     build_scoring_prompt,
     is_daily_quota_error,
-    is_fatal_error,
     redact_contact_info,
     run_scoring,
     score_listing,
 )
 from agent.storage import (
-    fetch_listings,
     fetch_top_scored_listings,
     init_db,
     migrate_bad_scored_listings,
@@ -250,11 +247,13 @@ def test_scoring_failure_leaves_status_passed(mock_completion, tmp_path: Path):
 
     with sqlite3_connect(db_file) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT status, score, scoring_attempts, scoring_error_type FROM listings WHERE id = 'fail-transient'")
+        cursor.execute(
+            "SELECT status, score, scoring_attempts, scoring_error_type FROM listings WHERE id = 'fail-transient'"
+        )
         row = cursor.fetchone()
         assert row[0] == "passed"  # Status must remain passed!
-        assert row[1] is None     # Score must be None
-        assert row[2] == 1        # Attempts incremented
+        assert row[1] is None  # Score must be None
+        assert row[2] == 1  # Attempts incremented
         assert row[3] == "invalid_json"
 
 
@@ -293,7 +292,9 @@ def test_fatal_error_aborts_run(mock_completion, tmp_path: Path):
     # Verify status was NOT modified
     with sqlite3_connect(db_file) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT status, scoring_attempts, scoring_error_text FROM listings WHERE id = 'item-fatal'")
+        cursor.execute(
+            "SELECT status, scoring_attempts, scoring_error_text FROM listings WHERE id = 'item-fatal'"
+        )
         row = cursor.fetchone()
         assert row[0] == "passed"
         assert row[1] == 0  # Attempts counter untouched!
@@ -322,8 +323,32 @@ def test_transient_error_continues_with_next_listing(mock_completion, tmp_path: 
     db_file = tmp_path / "test_continue.db"
     init_db(db_file)
 
-    l1 = Listing(id="1", source="t", title="Dev 1", company="A", location="", remote=True, work_type="", salary="", description="", url="", posted_at="")
-    l2 = Listing(id="2", source="t", title="Dev 2", company="B", location="", remote=True, work_type="", salary="", description="", url="", posted_at="")
+    l1 = Listing(
+        id="1",
+        source="t",
+        title="Dev 1",
+        company="A",
+        location="",
+        remote=True,
+        work_type="",
+        salary="",
+        description="",
+        url="",
+        posted_at="",
+    )
+    l2 = Listing(
+        id="2",
+        source="t",
+        title="Dev 2",
+        company="B",
+        location="",
+        remote=True,
+        work_type="",
+        salary="",
+        description="",
+        url="",
+        posted_at="",
+    )
     save_listings([l1, l2], db_path=db_file)
     update_listing_status("t", "1", "passed", db_path=db_file)
     update_listing_status("t", "2", "passed", db_path=db_file)
@@ -353,7 +378,19 @@ def test_skip_listings_after_max_attempts(mock_completion, tmp_path: Path):
     db_file = tmp_path / "test_max_attempts.db"
     init_db(db_file)
 
-    l1 = Listing(id="maxed", source="t", title="Dev", company="A", location="", remote=True, work_type="", salary="", description="", url="", posted_at="")
+    l1 = Listing(
+        id="maxed",
+        source="t",
+        title="Dev",
+        company="A",
+        location="",
+        remote=True,
+        work_type="",
+        salary="",
+        description="",
+        url="",
+        posted_at="",
+    )
     save_listings([l1], db_path=db_file)
     update_listing_status("t", "maxed", "passed", db_path=db_file)
 
@@ -370,18 +407,58 @@ def test_migration_fixes_bad_scored_rows(tmp_path: Path):
     db_file = tmp_path / "test_mig.db"
     init_db(db_file)
 
-    l1 = Listing(id="1", source="t", title="No Score", company="A", location="", remote=True, work_type="", salary="", description="", url="", posted_at="")
-    l2 = Listing(id="2", source="t", title="Has Error", company="B", location="", remote=True, work_type="", salary="", description="", url="", posted_at="")
-    l3 = Listing(id="3", source="t", title="Valid Scored", company="C", location="", remote=True, work_type="", salary="", description="", url="", posted_at="")
+    l1 = Listing(
+        id="1",
+        source="t",
+        title="No Score",
+        company="A",
+        location="",
+        remote=True,
+        work_type="",
+        salary="",
+        description="",
+        url="",
+        posted_at="",
+    )
+    l2 = Listing(
+        id="2",
+        source="t",
+        title="Has Error",
+        company="B",
+        location="",
+        remote=True,
+        work_type="",
+        salary="",
+        description="",
+        url="",
+        posted_at="",
+    )
+    l3 = Listing(
+        id="3",
+        source="t",
+        title="Valid Scored",
+        company="C",
+        location="",
+        remote=True,
+        work_type="",
+        salary="",
+        description="",
+        url="",
+        posted_at="",
+    )
     save_listings([l1, l2, l3], db_path=db_file)
 
     # 1. status=scored but score is NULL
     with sqlite3_connect(db_file) as conn:
         conn.execute("UPDATE listings SET status = 'scored', score = NULL WHERE id = '1'")
         # 2. status=scored with score but has rejection_reason with scoring_error
-        conn.execute("UPDATE listings SET status = 'scored', score = 7.0, rejection_reason = 'scoring_error: 404' WHERE id = '2'")
+        conn.execute(
+            "UPDATE listings SET status = 'scored', score = 7.0, rejection_reason = 'scoring_error: 404' WHERE id = '2'"
+        )
         # 3. status=scored with score and no error
-        conn.execute("UPDATE listings SET status = 'scored', score = 9.0, rejection_reason = NULL WHERE id = '3'")
+        conn.execute(
+            "UPDATE listings SET status = 'scored', score = 9.0, rejection_reason = NULL WHERE id = '3'"
+        )
 
     changed = migrate_bad_scored_listings(db_file)
     assert changed == 2
@@ -396,7 +473,9 @@ def test_migration_fixes_bad_scored_rows(tmp_path: Path):
         # Item 1 reset to passed
         assert rows[0][0] == "1" and rows[0][1] == "passed" and rows[0][2] is None
         # Item 2 reset to passed
-        assert rows[1][0] == "2" and rows[1][1] == "passed" and rows[1][2] is None and rows[1][3] >= 1
+        assert (
+            rows[1][0] == "2" and rows[1][1] == "passed" and rows[1][2] is None and rows[1][3] >= 1
+        )
         # Item 3 remains scored
         assert rows[2][0] == "3" and rows[2][1] == "scored" and rows[2][2] == 9.0
 
@@ -444,14 +523,92 @@ def test_digest_ranking_order(tmp_path: Path):
     db_file = tmp_path / "test_digest.db"
     init_db(db_file)
 
-    l1 = Listing(id="1", source="t", title="Job Low", company="A", location="", remote=True, work_type="", salary="", description="", url="", posted_at="")
-    l2 = Listing(id="2", source="t", title="Job High", company="B", location="", remote=True, work_type="", salary="", description="", url="", posted_at="")
-    l3 = Listing(id="3", source="t", title="Job Mid", company="C", location="", remote=True, work_type="", salary="", description="", url="", posted_at="")
+    l1 = Listing(
+        id="1",
+        source="t",
+        title="Job Low",
+        company="A",
+        location="",
+        remote=True,
+        work_type="",
+        salary="",
+        description="",
+        url="",
+        posted_at="",
+    )
+    l2 = Listing(
+        id="2",
+        source="t",
+        title="Job High",
+        company="B",
+        location="",
+        remote=True,
+        work_type="",
+        salary="",
+        description="",
+        url="",
+        posted_at="",
+    )
+    l3 = Listing(
+        id="3",
+        source="t",
+        title="Job Mid",
+        company="C",
+        location="",
+        remote=True,
+        work_type="",
+        salary="",
+        description="",
+        url="",
+        posted_at="",
+    )
     save_listings([l1, l2, l3], db_path=db_file)
 
-    save_score("t", "1", {"score": 6.5, "skills_match": 6, "experience_fit": 6, "role_fit": 6, "gaps": [], "reason": "Low", "model": "m", "prompt_version": "v1.0"}, db_path=db_file)
-    save_score("t", "2", {"score": 9.5, "skills_match": 9, "experience_fit": 9, "role_fit": 9, "gaps": [], "reason": "High", "model": "m", "prompt_version": "v1.0"}, db_path=db_file)
-    save_score("t", "3", {"score": 8.0, "skills_match": 8, "experience_fit": 8, "role_fit": 8, "gaps": [], "reason": "Mid", "model": "m", "prompt_version": "v1.0"}, db_path=db_file)
+    save_score(
+        "t",
+        "1",
+        {
+            "score": 6.5,
+            "skills_match": 6,
+            "experience_fit": 6,
+            "role_fit": 6,
+            "gaps": [],
+            "reason": "Low",
+            "model": "m",
+            "prompt_version": "v1.0",
+        },
+        db_path=db_file,
+    )
+    save_score(
+        "t",
+        "2",
+        {
+            "score": 9.5,
+            "skills_match": 9,
+            "experience_fit": 9,
+            "role_fit": 9,
+            "gaps": [],
+            "reason": "High",
+            "model": "m",
+            "prompt_version": "v1.0",
+        },
+        db_path=db_file,
+    )
+    save_score(
+        "t",
+        "3",
+        {
+            "score": 8.0,
+            "skills_match": 8,
+            "experience_fit": 8,
+            "role_fit": 8,
+            "gaps": [],
+            "reason": "Mid",
+            "model": "m",
+            "prompt_version": "v1.0",
+        },
+        db_path=db_file,
+    )
 
     top = fetch_top_scored_listings(limit=10, db_path=db_file)
     assert len(top) == 3
@@ -622,6 +779,7 @@ def test_score_listing_seed_and_temp_defaults(mock_completion):
 
 def sqlite3_connect(path: Path):
     import sqlite3
+
     return sqlite3.connect(path)
 
 
@@ -758,9 +916,9 @@ def test_rate_limiter_spaces_calls_with_mocked_clock():
     limiter = RateLimiter(requests_per_minute=12.0, clock=fake_clock, sleep_fn=fake_sleep)
     # 12 RPM => 5.0s interval
     limiter.wait()  # t=100.0, no sleep
-    now[0] += 1.5   # t=101.5
+    now[0] += 1.5  # t=101.5
     limiter.wait()  # should sleep 3.5s -> t=105.0
-    now[0] += 6.0   # t=111.0
+    now[0] += 6.0  # t=111.0
     limiter.wait()  # elapsed >= 5.0s, no sleep
 
     assert sleeps == [pytest.approx(3.5)]
@@ -830,7 +988,9 @@ def test_per_minute_429_retries_with_backoff(mock_completion, mock_clock, mock_s
 
 
 @patch("litellm.completion")
-def test_daily_quota_stops_run_gracefully_without_recording_failures(mock_completion, tmp_path: Path, capsys):
+def test_daily_quota_stops_run_gracefully_without_recording_failures(
+    mock_completion, tmp_path: Path, capsys
+):
     db_path = tmp_path / "daily_quota.db"
     init_db(db_path)
 
@@ -848,19 +1008,43 @@ def test_daily_quota_stops_run_gracefully_without_recording_failures(mock_comple
     profile_path.write_text(profile_text, encoding="utf-8")
 
     l1 = Listing(
-        id="q1", source="test", title="Python Dev 1", company="A",
-        location="Remote", remote=True, work_type="b2b", salary=None,
-        description="Python", url="https://example.com/1", posted_at="",
+        id="q1",
+        source="test",
+        title="Python Dev 1",
+        company="A",
+        location="Remote",
+        remote=True,
+        work_type="b2b",
+        salary=None,
+        description="Python",
+        url="https://example.com/1",
+        posted_at="",
     )
     l2 = Listing(
-        id="q2", source="test", title="Python Dev 2", company="B",
-        location="Remote", remote=True, work_type="b2b", salary=None,
-        description="Python", url="https://example.com/2", posted_at="",
+        id="q2",
+        source="test",
+        title="Python Dev 2",
+        company="B",
+        location="Remote",
+        remote=True,
+        work_type="b2b",
+        salary=None,
+        description="Python",
+        url="https://example.com/2",
+        posted_at="",
     )
     l3 = Listing(
-        id="q3", source="test", title="Python Dev 3", company="C",
-        location="Remote", remote=True, work_type="b2b", salary=None,
-        description="Python", url="https://example.com/3", posted_at="",
+        id="q3",
+        source="test",
+        title="Python Dev 3",
+        company="C",
+        location="Remote",
+        remote=True,
+        work_type="b2b",
+        salary=None,
+        description="Python",
+        url="https://example.com/3",
+        posted_at="",
     )
     save_listings([l1, l2, l3], db_path=db_path)
     for index, listing in enumerate((l1, l2, l3)):

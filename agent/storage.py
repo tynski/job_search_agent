@@ -1,10 +1,10 @@
 """SQLite storage and deduplication for job listings."""
 
 import json
-from datetime import datetime, timezone
-from pathlib import Path
 import shutil
 import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Optional
 
 from agent.models import Listing
@@ -91,7 +91,9 @@ def init_db(db_path: Path | str = DEFAULT_DB_PATH) -> None:
             if col_name not in existing_cols:
                 cursor.execute(f"ALTER TABLE listings ADD COLUMN {col_name} {col_type}")
 
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_listings_duplicate_of ON listings(duplicate_of)")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_listings_duplicate_of ON listings(duplicate_of)"
+        )
         conn.execute("CREATE INDEX IF NOT EXISTS idx_listings_status ON listings(status)")
 
         conn.execute(
@@ -134,7 +136,9 @@ def migrate_tracking_columns(db_path: Path | str = DEFAULT_DB_PATH) -> int:
         cursor.execute("SELECT count(*) FROM listings WHERE pipeline_status IS NULL")
         null_count = cursor.fetchone()[0]
         if null_count > 0:
-            cursor.execute("UPDATE listings SET pipeline_status = 'new' WHERE pipeline_status IS NULL")
+            cursor.execute(
+                "UPDATE listings SET pipeline_status = 'new' WHERE pipeline_status IS NULL"
+            )
             conn.commit()
 
         migrated = total_rows if not has_tracking else null_count
@@ -198,14 +202,14 @@ def migrate_bad_scored_listings(db_path: Path | str = DEFAULT_DB_PATH) -> int:
             )
             conn.commit()
             print(f"[Migration] Backed up database to {bak_path}")
-            print(f"[Migration] Reset {count} row(s) with scoring errors from 'scored' to 'passed'.")
+            print(
+                f"[Migration] Reset {count} row(s) with scoring errors from 'scored' to 'passed'."
+            )
 
         return count
 
 
-def get_last_collector_run(
-    source: str, db_path: Path | str = DEFAULT_DB_PATH
-) -> Optional[str]:
+def get_last_collector_run(source: str, db_path: Path | str = DEFAULT_DB_PATH) -> Optional[str]:
     """Return ISO-8601 UTC timestamp of the last recorded run for a collector, or None."""
     init_db(db_path)
     with get_db_connection(db_path) as conn:
@@ -311,7 +315,9 @@ def save_listings(
                 and tc[1]
                 and (
                     any(s != listing.source for s in existing_tc_srcs)
-                    or (listing.source.startswith("company:") and listing.source in existing_tc_srcs)
+                    or (
+                        listing.source.startswith("company:") and listing.source in existing_tc_srcs
+                    )
                 )
             )
 
@@ -623,9 +629,7 @@ def record_scoring_failure(
         conn.commit()
 
 
-def count_listings(
-    db_path: Path | str = DEFAULT_DB_PATH, status: Optional[str] = None
-) -> int:
+def count_listings(db_path: Path | str = DEFAULT_DB_PATH, status: Optional[str] = None) -> int:
     """Return total count of listings, optionally filtered by status."""
     init_db(db_path)
     with get_db_connection(db_path) as conn:
@@ -745,29 +749,31 @@ def fetch_top_scored_listings(
             else:
                 gaps_list = []
 
-            results.append({
-                "source": r["source"],
-                "id": r["id"],
-                "title": r["title"],
-                "company": r["company"] or "",
-                "location": r["location"] or "",
-                "remote": bool(r["remote"]),
-                "work_type": r["work_type"] or "",
-                "salary": r["salary"] or "",
-                "url": r["url"] or "",
-                "score": r["score"],
-                "skills_match": r["skills_match"],
-                "experience_fit": r["experience_fit"],
-                "role_fit": r["role_fit"],
-                "gaps": gaps_list,
-                "reason": r["reason"] or "",
-                "model": r["model"] or "",
-                "prompt_version": r["prompt_version"] or "",
-                "scored_at": r["scored_at"] or "",
-                "pipeline_status": r["pipeline_status"] or "new",
-                "notes": r["notes"] or "",
-                "duplicate_urls": dup_map.get(r["id"], []),
-            })
+            results.append(
+                {
+                    "source": r["source"],
+                    "id": r["id"],
+                    "title": r["title"],
+                    "company": r["company"] or "",
+                    "location": r["location"] or "",
+                    "remote": bool(r["remote"]),
+                    "work_type": r["work_type"] or "",
+                    "salary": r["salary"] or "",
+                    "url": r["url"] or "",
+                    "score": r["score"],
+                    "skills_match": r["skills_match"],
+                    "experience_fit": r["experience_fit"],
+                    "role_fit": r["role_fit"],
+                    "gaps": gaps_list,
+                    "reason": r["reason"] or "",
+                    "model": r["model"] or "",
+                    "prompt_version": r["prompt_version"] or "",
+                    "scored_at": r["scored_at"] or "",
+                    "pipeline_status": r["pipeline_status"] or "new",
+                    "notes": r["notes"] or "",
+                    "duplicate_urls": dup_map.get(r["id"], []),
+                }
+            )
         return results
 
 
@@ -869,7 +875,6 @@ def fetch_dedup_candidates(
         cursor = conn.cursor()
         cursor.execute(query, tuple(params))
         return [dict(r) for r in cursor.fetchall()]
-
 
 
 def fetch_listings(

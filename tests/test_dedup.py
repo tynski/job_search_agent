@@ -1,23 +1,17 @@
 """Tests for duplicate detection module (agent.dedup)."""
 
-from pathlib import Path
 import sqlite3
+from pathlib import Path
 
 from agent.dedup import (
-    build_shingles,
-    check_is_duplicate,
-    jaccard_similarity,
     normalize_company,
     normalize_description,
-    normalize_title,
     run_dedup,
 )
 from agent.digest import format_listing_block
 from agent.models import Listing
 from agent.storage import (
     fetch_duplicate_urls_for_canonical,
-    fetch_listings,
-    fetch_top_scored_listings,
     init_db,
     save_listings,
     save_score,
@@ -329,8 +323,12 @@ def test_canonical_selection_prefers_scored_listing(tmp_path):
 
     with sqlite3.connect(db_path) as conn:
         conn.row_factory = sqlite3.Row
-        scored_row = conn.execute("SELECT status, score FROM listings WHERE id = 'scored-offer-1'").fetchone()
-        new_row = conn.execute("SELECT status, duplicate_of, similarity_score FROM listings WHERE id = 'new-candidate-2'").fetchone()
+        scored_row = conn.execute(
+            "SELECT status, score FROM listings WHERE id = 'scored-offer-1'"
+        ).fetchone()
+        new_row = conn.execute(
+            "SELECT status, duplicate_of, similarity_score FROM listings WHERE id = 'new-candidate-2'"
+        ).fetchone()
 
         # Scored listing must NEVER be modified or rescored
         assert scored_row["status"] == "scored"
@@ -390,7 +388,9 @@ def test_dedup_idempotency(tmp_path):
     with sqlite3.connect(db_path) as conn:
         conn.row_factory = sqlite3.Row
         r1 = conn.execute("SELECT status FROM listings WHERE id = 'idemp-1'").fetchone()
-        r2 = conn.execute("SELECT status, duplicate_of FROM listings WHERE id = 'idemp-2'").fetchone()
+        r2 = conn.execute(
+            "SELECT status, duplicate_of FROM listings WHERE id = 'idemp-2'"
+        ).fetchone()
         assert r1["status"] == "passed"
         assert r2["status"] == "duplicate"
         assert r2["duplicate_of"] == "idemp-1"

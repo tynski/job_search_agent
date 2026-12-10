@@ -1,8 +1,9 @@
 """Extract structured profile.yaml from resume.md."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 from typing import Any
+
 import yaml
 
 
@@ -39,7 +40,7 @@ def parse_resume_markdown(markdown_text: str) -> dict[str, Any]:
         elif current_section:
             sections[current_section].append(line)
 
-    summary_text = " ".join([l.strip() for l in sections.get("summary", []) if l.strip()])
+    summary_text = " ".join([line.strip() for line in sections.get("summary", []) if line.strip()])
 
     # Skills parsed from the Skills section
     skills_lines = sections.get("skills", [])
@@ -88,7 +89,10 @@ def parse_resume_markdown(markdown_text: str) -> dict[str, Any]:
             "name": name,
             "contact": contact_info,
             "seniority": "Mid-to-Senior",
-            "headline": summary_text.split(".")[0] + " with 4+ years of experience in Python, data engineering and cloud" if summary_text else "AI & Data Solutions Engineer",
+            "headline": summary_text.split(".")[0]
+            + " with 4+ years of experience in Python, data engineering and cloud"
+            if summary_text
+            else "AI & Data Solutions Engineer",
         },
         "targets": {
             "roles": [

@@ -5,10 +5,10 @@ SmartRecruiters (no login, no API key) for companies configured under the
 ``companies`` key of config.yaml.
 """
 
-from datetime import datetime, timezone
 import logging
-from pathlib import Path
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Optional
 
 import requests
@@ -81,9 +81,7 @@ class CompanyBoardsCollector(BaseCollector):
             logger.warning("company_boards: %srequest failed for %s: %s", context, url, exc)
             return None
         if resp.status_code != 200:
-            logger.warning(
-                "company_boards: %sHTTP %s for %s", context, resp.status_code, url
-            )
+            logger.warning("company_boards: %sHTTP %s for %s", context, resp.status_code, url)
             return None
         try:
             return resp.json()
@@ -150,9 +148,7 @@ class CompanyBoardsCollector(BaseCollector):
         location = str(location_data.get("name") or "")
         offices = job.get("offices") or []
         office_names = [
-            str(o.get("name") or o.get("location") or "")
-            for o in offices
-            if isinstance(o, dict)
+            str(o.get("name") or o.get("location") or "") for o in offices if isinstance(o, dict)
         ]
         office_names = [o for o in office_names if o]
 
@@ -250,7 +246,7 @@ class CompanyBoardsCollector(BaseCollector):
 
         # Primary location + secondary locations
         primary_loc = str(job.get("location") or "")
-        postal = ((job.get("address") or {}).get("postalAddress") or {})
+        postal = (job.get("address") or {}).get("postalAddress") or {}
         if not primary_loc and postal.get("addressLocality"):
             primary_loc = str(postal["addressLocality"])
 
@@ -266,7 +262,9 @@ class CompanyBoardsCollector(BaseCollector):
         location = "; ".join(all_locations) if all_locations else primary_loc
 
         workplace_type = str(job.get("workplaceType") or "").lower()
-        remote = bool(job.get("isRemote")) or workplace_type == "remote" or "remote" in location.lower()
+        remote = (
+            bool(job.get("isRemote")) or workplace_type == "remote" or "remote" in location.lower()
+        )
 
         # Ashby provides unique UUID job id
         job_id = str(job.get("id") or job.get("jobUrl") or title)

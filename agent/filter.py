@@ -1,13 +1,13 @@
 """Rule-based filtering for job listings."""
 
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 from typing import Any, Optional
 
 from agent.config import load_filter_config
 from agent.models import Listing
-from agent.storage import fetch_listings, get_db_connection, init_db, update_listing_status
+from agent.storage import fetch_listings, init_db, update_listing_status
 
 DEFAULT_DB = Path("data/jobs.db")
 
@@ -42,9 +42,7 @@ def _extract_salary_max_pln(salary_text: Optional[str]) -> Optional[int]:
     return None
 
 
-def evaluate_listing(
-    listing: Listing, filter_cfg: dict[str, Any]
-) -> tuple[bool, Optional[str]]:
+def evaluate_listing(listing: Listing, filter_cfg: dict[str, Any]) -> tuple[bool, Optional[str]]:
     """
     Evaluate listing against rule-based filter criteria.
     Returns (True, None) if passed, or (False, rejection_reason) if rejected.
@@ -69,7 +67,9 @@ def evaluate_listing(
     # 3. Location check
     loc_cfg = filter_cfg.get("location", {})
     allow_any_remote = loc_cfg.get("allow_any_remote", True)
-    allowed_locations = [l.lower() for l in loc_cfg.get("allowed_countries_and_cities", [])]
+    allowed_locations = [
+        location.lower() for location in loc_cfg.get("allowed_countries_and_cities", [])
+    ]
 
     is_location_valid = False
     if listing.remote and allow_any_remote:
@@ -79,7 +79,9 @@ def evaluate_listing(
         title_desc_lower = (title + " " + description).lower()
         # Check explicit location or remote mention in title/description
         for allowed in allowed_locations:
-            if allowed in loc_lower or (allowed in ["remote", "zdalnie"] and allowed in title_desc_lower):
+            if allowed in loc_lower or (
+                allowed in ["remote", "zdalnie"] and allowed in title_desc_lower
+            ):
                 is_location_valid = True
                 break
 
@@ -126,7 +128,7 @@ def run_filter(
     config_path: Path = Path("config.yaml"),
     profile_path: Path = Path("data/profile.yaml"),
 ) -> None:
-    print(f"=== Job Search Filter Run ===")
+    print("=== Job Search Filter Run ===")
     print(f"Database: {db_path}")
 
     init_db(db_path)
@@ -162,13 +164,13 @@ def run_filter(
             reason_key = reason or "unknown"
             rejection_reasons[reason_key] = rejection_reasons.get(reason_key, 0) + 1
 
-    print(f"\nFilter Summary:")
+    print("\nFilter Summary:")
     print(f"  Total evaluated: {total_evaluated}")
     print(f"  Passed:          {passed_count}")
     print(f"  Rejected:        {rejected_count}")
 
     if rejection_reasons:
-        print(f"\nRejection Breakdown:")
+        print("\nRejection Breakdown:")
         for r, count in sorted(rejection_reasons.items(), key=lambda x: x[1], reverse=True):
             print(f"  - {r}: {count}")
 

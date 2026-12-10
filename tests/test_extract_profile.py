@@ -1,6 +1,5 @@
 """Tests for extract_profile module."""
-from pathlib import Path
-import pytest
+
 import yaml
 
 from src.extract_profile import extract_profile, parse_resume_markdown, save_profile

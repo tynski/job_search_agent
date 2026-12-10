@@ -1,8 +1,8 @@
 """Terminal digest viewer for top-scored job listings."""
 
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 from typing import Optional
 
 from agent.config import load_scoring_config
@@ -24,7 +24,9 @@ def format_listing_block(item: dict, index: Optional[int] = None) -> list[str]:
 
     location = item.get("location") or ""
     if item.get("remote"):
-        location = "Remote" if not location or location.lower() == "remote" else f"Remote ({location})"
+        location = (
+            "Remote" if not location or location.lower() == "remote" else f"Remote ({location})"
+        )
     else:
         location = location or "Not specified"
     lines.append(f"Location:  {location}")
@@ -32,7 +34,9 @@ def format_listing_block(item: dict, index: Optional[int] = None) -> list[str]:
     work_type = item.get("work_type") or ""
     salary = item.get("salary") or ""
     if work_type and salary:
-        clean_salary = re.sub(rf"\s*\({re.escape(work_type)}\)", "", salary, flags=re.IGNORECASE).strip()
+        clean_salary = re.sub(
+            rf"\s*\({re.escape(work_type)}\)", "", salary, flags=re.IGNORECASE
+        ).strip()
         work_str = f"{work_type} ({clean_salary})"
     elif work_type:
         work_str = work_type
@@ -59,7 +63,9 @@ def format_listing_block(item: dict, index: Optional[int] = None) -> list[str]:
 
     duplicate_urls = item.get("duplicate_urls") or []
     if duplicate_urls:
-        lines.append(f"Also posted at ({len(duplicate_urls)} other URL{'s' if len(duplicate_urls) > 1 else ''}):")
+        lines.append(
+            f"Also posted at ({len(duplicate_urls)} other URL{'s' if len(duplicate_urls) > 1 else ''}):"
+        )
         for u in duplicate_urls:
             lines.append(f"  - {u}")
 

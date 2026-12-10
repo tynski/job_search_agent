@@ -2,7 +2,6 @@
 
 import argparse
 from pathlib import Path
-import sys
 
 from agent.collect import run_collection
 from agent.dedup import run_dedup
