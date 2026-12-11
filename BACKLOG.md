@@ -1,10 +1,10 @@
 # Backlog
 
 ## Now
+- [ ] ENG-005 Security and privacy audit. In progress pending hosted CI verification.
 - [ ] ENG-004 Git workflow and branch protection. In progress.
 
 ## Next
-- [ ] ENG-005 Security and privacy audit
 - [ ] ENG-006 Reproducible dependencies
 - [ ] ENG-007 Architecture documentation
 - [ ] ENG-008 Release versioning
@@ -16,6 +16,9 @@
 - [ ] collect job_postings parallel with asyncio. Do this after collector outage and partial-success tests.
 - [ ] company_boards.py is one monolith, split into smaller scripts. Do this after collector outage and partial-success tests.
 - [ ] Derive candidate claims and search terms from approved inputs. Test the cloud prompt, retry payload, and stored errors for sensitive data.
+- [ ] Evaluate a minimized, reviewed scoring representation on synthetic candidate fixtures before replacing resume and profile text. Compare scores and explanations and document provider retention assumptions.
+- [ ] Harden untrusted listing handling. Add mocked tests for prompt boundaries, bounded inputs and outputs, strict response types, safe terminal rendering, and collector redirects and response limits.
+- [ ] Verify GitHub secret scanning, push protection, and Dependabot alert settings with maintainer access. Assess historical candidate data exposure privately and obtain separate approval for cleanup.
 - [ ] deploy solution to production, make it stand alone CLI, container?
 - [ ] CLI does not have help, what are the flags?
 
