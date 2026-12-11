@@ -20,19 +20,25 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.14"
-          check-latest: true
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
+          python-version-file: .python-version
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          checksum: bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c
+          require-checksums: true
+          download-from-astral-mirror: false
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Check dependency lock
+        run: uv lock --check
       - name: Install dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: uv sync --locked
       - name: Lint Python code
-        run: python -m ruff check .
+        run: uv run --locked ruff check .
       - name: Check Python formatting
-        run: python -m ruff format --check .
+        run: uv run --locked ruff format --check .
       - name: Run tests with branch coverage
-        run: python -m coverage run --branch --source=agent,src -m pytest
+        run: uv run --locked python -m coverage run --branch --source=agent,src -m pytest
       - name: Report coverage
-        run: python -m coverage report -m
+        run: uv run --locked python -m coverage report -m

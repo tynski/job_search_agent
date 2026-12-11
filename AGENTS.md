@@ -15,7 +15,7 @@ MVP, personal use only. Keep it simple.
 - Location: Poland or remote (EU).
 
 ## Stack
-Python 3.14, SQLite, requests, feedparser, LiteLLM (provider-neutral), PyYAML, pytest.
+Python 3.14, SQLite, requests, LiteLLM (provider-neutral), PyYAML, python-dotenv, pytest, uv.
 
 ## Pipeline
 0. Extract a structured profile.yaml from resume.md (skills with years, roles,
@@ -43,6 +43,7 @@ Later: outreach draft generation for shortlisted items only.
 - Plan first, code after I approve.
 - One pipeline step per session. Show the diff and how to run it.
 - Ask before adding a new dependency.
+- Update uv.lock with dependency changes and validate with `uv lock --check` and `uv sync --locked` before committing.
 - Keep updated README.md file.
 - Curate BACKLOG.md file.
 - Synchronize master with a fast-forward before branching. Use one approved backlog task per feature branch and never implement feature work directly on master.
