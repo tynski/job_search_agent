@@ -1,7 +1,6 @@
 # Backlog
 
 ## Now
-- [ ] ENG-007A Product vision and strategic roadmap. Approved by the maintainer, pending hosted CI verification.
 
 ## Next
 - [ ] SEC-F01 Historical candidate data exposure remediation. Confirm the affected Git references and copies privately, then obtain approval for any cleanup and verify the outcome.
@@ -44,6 +43,7 @@
 - how about embeddings? should i introduce them?
 
 ## Done
+- [x] ENG-007A Product vision and strategic roadmap. Approved by the maintainer and verified by hosted CI in PR #6.
 - [x] ENG-006 Reproducible dependencies. Verified by hosted CI in PR #5.
 - [x] ENG-005 Security and privacy audit. Reviewed and hosted CI verified in PR #4. Follow-up remediation and scanning are tracked separately.
 - [x] ENG-004 Git workflow and branch protection. Merged in PR #3. Verified classic protection on master with the GitHub Actions `test` check enforced for everyone. Detailed settings require authenticated verification.
