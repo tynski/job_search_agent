@@ -1,6 +1,7 @@
 """Tests for LLM scoring and terminal digest (mocking LiteLLM)."""
 
 from pathlib import Path
+from traceback import format_exception
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -181,7 +182,9 @@ def test_score_listing_503_retries_and_succeeds(mock_completion):
 @patch("litellm.completion")
 @patch("litellm.completion_cost", return_value=0.0002)
 def test_score_listing_retries_on_invalid_json(mock_cost, mock_completion):
-    bad_resp = make_mock_response("I cannot provide a score right now.")
+    bad_resp = make_mock_response(
+        '{"skills_match": "SYNTHETIC_PARSER_MARKER", "reason": "SYNTHETIC_RESPONSE_MARKER"}'
+    )
     good_resp = make_mock_response("""{
         "score": 7.5,
         "skills_match": 8.0,
@@ -208,12 +211,34 @@ def test_score_listing_retries_on_invalid_json(mock_cost, mock_completion):
 
     score_data, _, _, _ = score_listing(
         listing=listing,
-        resume_text="Resume",
-        profile_yaml_text="Profile",
+        resume_text="Private Name works with Python. synthetic@example.test +48 123 456 789",
+        profile_yaml_text="https://linkedin.com/in/synthetic https://github.com/synthetic",
         model="gemini/gemini-2.5-flash",
+        primary_stack="Python, INTERNAL TERM",
+        target_roles="Data Engineer, PRIVATE NAME",
+        redact_terms=["Private Name", "Internal Term"],
     )
 
     assert mock_completion.call_count == 2
+    initial, retry = [call.kwargs["messages"] for call in mock_completion.call_args_list]
+    assert len(initial) == 1
+    assert retry[:-1] == initial
+    assert retry[-1]["role"] == "user"
+    assert "requested schema" in retry[-1]["content"]
+    assert "Python" in initial[0]["content"]
+    for messages in (initial, retry):
+        payload = "\n".join(message["content"] for message in messages).lower()
+        for marker in (
+            "synthetic@example.test",
+            "123 456 789",
+            "linkedin.com/in/synthetic",
+            "github.com/synthetic",
+            "private name",
+            "internal term",
+            "synthetic_parser_marker",
+            "synthetic_response_marker",
+        ):
+            assert marker not in payload
     assert score_data["score"] == 7.55
     assert score_data["gaps"] == ["dbt"]
 
@@ -258,10 +283,10 @@ def test_scoring_failure_leaves_status_passed(mock_completion, tmp_path: Path):
 
 
 @patch("litellm.completion")
-def test_fatal_error_aborts_run(mock_completion, tmp_path: Path):
+def test_fatal_error_aborts_run(mock_completion, tmp_path: Path, capsys):
     """Fatal auth or config error aborts the run immediately without touching status."""
     auth_err = AuthenticationError(
-        message="Invalid API Key",
+        message="Invalid API Key. Authorization: SYNTHETIC_AUTH_MARKER",
         model="gemini/gemini-2.5-flash",
         llm_provider="gemini",
     )
@@ -286,8 +311,10 @@ def test_fatal_error_aborts_run(mock_completion, tmp_path: Path):
     save_listings([l1], db_path=db_file)
     update_listing_status("test", "item-fatal", "passed", db_path=db_file)
 
-    with pytest.raises(FatalScoringError):
+    with pytest.raises(FatalScoringError, match="HTTP 401") as error:
         run_scoring(db_path=db_file, limit=1)
+    assert "SYNTHETIC_AUTH_MARKER" not in "".join(format_exception(error.value))
+    assert "SYNTHETIC_AUTH_MARKER" not in capsys.readouterr().out
 
     # Verify status was NOT modified
     with sqlite3_connect(db_file) as conn:
@@ -302,10 +329,10 @@ def test_fatal_error_aborts_run(mock_completion, tmp_path: Path):
 
 
 @patch("litellm.completion")
-def test_transient_error_continues_with_next_listing(mock_completion, tmp_path: Path):
+def test_transient_error_continues_with_next_listing(mock_completion, tmp_path: Path, capsys):
     """A transient error on one listing logs failure, keeps status passed, and continues."""
     err_503 = ServiceUnavailableError(
-        message="503 Service Unavailable",
+        message="503 Service Unavailable. Request body: SYNTHETIC_REQUEST_MARKER",
         model="gemini/gemini-2.5-flash",
         llm_provider="gemini",
     )
@@ -356,15 +383,23 @@ def test_transient_error_continues_with_next_listing(mock_completion, tmp_path: 
     with patch("time.sleep"):
         run_scoring(db_path=db_file, limit=2)
 
+    output = capsys.readouterr().out
+    assert "SYNTHETIC_REQUEST_MARKER" not in output
+    assert "HTTP 503" in output
     with sqlite3_connect(db_file) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id, status, score, scoring_attempts FROM listings ORDER BY id")
+        cursor.execute(
+            "SELECT id, status, score, scoring_attempts, scoring_error_text, scoring_error_type "
+            "FROM listings ORDER BY id"
+        )
         rows = cursor.fetchall()
         # Item 1 remained passed
         assert rows[0][0] == "1"
         assert rows[0][1] == "passed"
         assert rows[0][2] is None
         assert rows[0][3] == 1
+        assert rows[0][4] == "Scoring failed (HTTP 503)."
+        assert rows[0][5] == "service_unavailable_503"
 
         # Item 2 succeeded and was scored
         assert rows[1][0] == "2"
@@ -1063,7 +1098,7 @@ def test_daily_quota_stops_run_gracefully_without_recording_failures(
         "reason": "Good fit."
     }""")
     quota_err = RateLimitError(
-        message="RESOURCE_EXHAUSTED: Quota exceeded for requests per day",
+        message="RESOURCE_EXHAUSTED: Quota exceeded for requests per day. SYNTHETIC_QUOTA_MARKER",
         model="gemini/gemini-3.5-flash-lite",
         llm_provider="gemini",
     )
@@ -1091,6 +1126,7 @@ def test_daily_quota_stops_run_gracefully_without_recording_failures(
 
     out = capsys.readouterr().out
     assert "DAILY QUOTA EXCEEDED" in out
+    assert "SYNTHETIC_QUOTA_MARKER" not in out
     assert "Scoring Summary:" in out
     assert "Successfully scored: 1" in out
     assert "Transient failures:  0" in out

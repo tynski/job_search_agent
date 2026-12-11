@@ -165,7 +165,9 @@ mkdir -p data
 > 
 > Never commit these files to version control.
 >
-> **LLM Privacy & Throttling**: Before sending prompts to the LLM, `agent.score` automatically redacts email addresses, phone numbers, personal profile URLs (GitHub/LinkedIn), and any custom strings in `scoring.redact_terms` from the resume and profile text in memory (on-disk files remain untouched). Requests are throttled to `scoring.requests_per_minute` (default `12` RPM), and daily quota exhaustion stops the run gracefully without marking remaining listings as failed.
+> **LLM Privacy & Throttling**: The cloud provider receives the resume and profile after in-memory contact redaction, scoring preferences, and listing data. The scorer also redacts configured terms from candidate rubric text. Requests are throttled to `scoring.requests_per_minute` (default `12` RPM), and daily quota exhaustion stops the run without marking remaining listings as failed.
+
+See [Security and privacy](docs/SECURITY_AND_PRIVACY.md) for what leaves the machine, local file protection, and exposure response.
 
 ### 5. Company Boards (Public ATS Boards)
 
