@@ -9,6 +9,14 @@ MVP, personal use only. Keep it simple.
 - Scoring compares each listing against profile.yaml and the resume text.
 - Backlog is in BACKLOG.md; work only on items in Now unless I say otherwise.
 
+## Product governance
+- [VISION.md](docs/VISION.md) defines product goals, principles, and boundaries.
+- [ROADMAP.md](docs/ROADMAP.md) defines strategic milestones and release acceptance criteria.
+- [BACKLOG.md](BACKLOG.md) defines approved implementation tasks.
+- Consult the vision and roadmap before proposing architectural or functional changes.
+- Keep functionality consistent with the approved product vision.
+- Obtain maintainer approval before changing strategic priorities.
+
 ## Target
 - Roles: AI / Solutions Engineer, data engineering, Python, cloud (Azure/AWS).
 - Work types: employment, B2B contracts, freelance, direct clients.

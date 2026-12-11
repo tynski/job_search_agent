@@ -9,22 +9,31 @@
 - [ ] SEC-F04 Sanitize exceptions at the future reusable scoring service boundary. Use synthetic markers to verify caller-visible errors, tracebacks, and persistence exclude raw payloads.
 - [ ] SEC-F05 Harden untrusted listing handling and prompt injection resistance. Add mocked tests for prompt boundaries, bounded inputs and outputs, strict response types, safe terminal rendering, and collector redirects and response limits.
 - [ ] SEC-F06 Verify GitHub secret scanning, push protection, and Dependabot alerts. Run approved secret and dependency vulnerability scanners and record coverage, limitations, and remediation.
-- [ ] ENG-007 Architecture documentation
+- [ ] ENG-007B Current architecture documentation. Document the actual data flow, module responsibilities, trust boundaries, and known technical debt.
+- [ ] ENG-007C Architectural Decision Records. Record significant decisions, alternatives, consequences, and reconsideration triggers. Label proposed and accepted decisions.
 - [ ] ENG-008 Release versioning
 - [ ] ENG-009 Documentation consistency
-- [ ] Use source-qualified listing identity in deduplication, digest links, and tracking. Cover same-title jobs, ID collisions, empty descriptions, and URL case sensitivity. Add a versioned migration and verify backup and restore with legacy and WAL fixtures.
-- [ ] Refresh changed listings and define freshness ordering. Test score invalidation on scoring-input changes and preservation of tracking history.
-- [ ] Cover collector outages, partial success, failed saves, and cooldown recovery.
-- [ ] Garbage collection for listings older than 30 days. Define retention for tracked listings and duplicate links before deleting rows. Do this after source-qualified identity and backup and restore verification.
-- [ ] collect job_postings parallel with asyncio. Do this after collector outage and partial-success tests.
-- [ ] company_boards.py is one monolith, split into smaller scripts. Do this after collector outage and partial-success tests.
-- [ ] deploy solution to production, make it stand alone CLI, container?
-- [ ] CLI does not have help, what are the flags?
+
+### v0.3 — Reliable data pipeline
+
+- [ ] DATA-001 Add identity regression tests for distinct jobs with the same company and title, cross-source ID collisions, empty descriptions, URL case sensitivity, and duplicates.
+- [ ] DATA-002 Add a safe versioned migration to source-qualified identity in storage, deduplication, digest links, and tracking. Verify backup and restore with legacy and WAL fixtures.
+- [ ] DATA-003 Refresh changed listings. Test score invalidation when scoring inputs change and preservation of tracking history.
+- [ ] DATA-004 Define freshness ordering, last-seen and verified state, and stale or expired behavior. Implement garbage collection for listings older than 30 days after identity and backup/restore safeguards. Define retention for tracked listings and duplicate links before deleting rows.
+- [ ] DATA-005 Improve hard eligibility rules. Distinguish explicit Poland/EU eligibility from generic remote or uncertain eligibility.
+- [ ] COL-001 Cover outages, partial success, failed saves, cooldown recovery, and malformed inputs. Split `company_boards.py` behind a small common collector contract after regression tests exist.
+- [ ] COL-002 Measure collector performance after outage and partial-success coverage. Introduce bounded asyncio concurrency if measurements show a benefit. Preserve source rate limits, failure isolation, and persistence correctness.
 
 ## Later
-- [ ] mail or telegram digest
 - [ ] add Airbitenow
 - [ ] consider adding erecuiter, toptal, teamtailor
+- [ ] Evaluate Python 3.15 compatibility when critical dependencies officially support it. Verify locked installs and the full test suite before changing the supported baseline.
+
+### v0.5 — Automated assistant and deployment
+
+- [ ] Improve CLI help and configuration validation.
+- [ ] Evaluate standalone CLI packaging and the simplest repeatable deployment approach, including Docker or Docker Compose if useful.
+- [ ] Add email or Telegram digest delivery for explicitly configured destinations and reviewed content.
 
 ## Ideas (not decided)
 - Lightweight Machine Learning alternative for local scoring (e.g. embeddings + cross-encoder / semantic similarity or scikit-learn classifier for fast, zero-cost ranking without running slow LLMs on CPU)
@@ -34,6 +43,7 @@
 - how about embeddings? should i introduce them?
 
 ## Done
+- [x] ENG-007A Product vision and strategic roadmap. Approved by the maintainer and verified by hosted CI in PR #6.
 - [x] ENG-006 Reproducible dependencies. Verified by hosted CI in PR #5.
 - [x] ENG-005 Security and privacy audit. Reviewed and hosted CI verified in PR #4. Follow-up remediation and scanning are tracked separately.
 - [x] ENG-004 Git workflow and branch protection. Merged in PR #3. Verified classic protection on master with the GitHub Actions `test` check enforced for everyone. Detailed settings require authenticated verification.
