@@ -45,3 +45,9 @@ Later: outreach draft generation for shortlisted items only.
 - Ask before adding a new dependency.
 - Keep updated README.md file.
 - Curate BACKLOG.md file.
+- Synchronize master with a fast-forward before branching. Use one approved backlog task per feature branch and never implement feature work directly on master.
+- Keep changes small and focused. Preserve unrelated user changes. Run local Ruff checks and tests before committing.
+- Create a pull request for completed tasks and verify CI before recommending a merge. Obtain explicit maintainer approval before merging.
+- Never bypass CI or branch protection or force-push master.
+- Never commit secrets, private configuration, candidate profiles, or production databases.
+- See CONTRIBUTING.md for branch names, PR review, and local commands.
