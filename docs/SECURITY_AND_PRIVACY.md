@@ -36,11 +36,12 @@ If a credential may have been published, notify the maintainer privately and ide
 ## Validate safely
 
 ```bash
-python -m pip install -r requirements-dev.txt
-python -m ruff check .
-python -m ruff format --check .
-LITELLM_LOCAL_MODEL_COST_MAP=True python -m coverage run --branch --source=agent,src -m pytest
-python -m coverage report -m
+uv lock --check
+uv sync --locked
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+LITELLM_LOCAL_MODEL_COST_MAP=True uv run --locked python -m coverage run --branch --source=agent,src -m pytest
+uv run --locked python -m coverage report -m
 git diff --staged --name-only
 git check-ignore -v -- .env.local resume.md jobs.db-wal jobs.sqlite3-shm
 ```

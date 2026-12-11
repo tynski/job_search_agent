@@ -58,22 +58,31 @@ The agent runs as a sequential, multi-stage pipeline stored in a local SQLite da
 
 ## Requirements
 
-- **Python**: `3.14` (the engineering baseline was verified on `3.14.4`)
+- **Python**: `>=3.14,<3.15`. Development and CI use `3.14.11` from `.python-version`.
+- **uv**: `0.13.10`.
 - **Operating System**: Linux (tested on Ubuntu 24.04 / Debian)
 
 ---
 
 ## Installation
 
-Clone the repository and set up a virtual environment:
+Install the project's uv version with the [Astral installer](https://docs.astral.sh/uv/getting-started/installation/) if it is missing. Have Python 3.14.11 available on your PATH before syncing. If the pinned uv release cannot download that patch, install it from [Python.org](https://www.python.org/downloads/release/python-31411/) or a matching [Python Build Standalone release](https://github.com/astral-sh/python-build-standalone/releases/tag/20261208).
 
 ```bash
+curl -LsSf https://astral.sh/uv/0.13.10/install.sh | sh
 git clone <repository_url> job_search_agent
 cd job_search_agent
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+uv sync --locked
 ```
+
+If migrating from pip and keeping an existing `.venv`, deactivate it and choose a separate location before syncing:
+
+```bash
+export UV_PROJECT_ENVIRONMENT="${XDG_DATA_HOME:-$HOME/.local/share}/job-search-agent/venv"
+uv sync --locked
+```
+
+Keep that environment variable set when running the commands below. For a runtime-only installation, use `uv sync --locked --no-dev` and add `--no-dev` to application `uv run` commands. Run commands from the repository root.
 
 ---
 
@@ -140,7 +149,7 @@ You can initialize it in one of two ways:
 1. **Extract from Markdown Resume**:
    Place your resume markdown file at `data/resume.md` and run:
    ```bash
-   python -m src.extract_profile
+   uv run --locked python -m src.extract_profile
    ```
 2. **Copy Example Profile**:
    ```bash
@@ -192,7 +201,7 @@ companies:
 Run only this collector:
 
 ```bash
-.venv/bin/python -m agent.collect --source company_boards
+uv run --locked python -m agent.collect --source company_boards
 ```
 
 Notes: at most one run per day per collector (skip with `--force` to bypass); collect uses the config's location rules (Poland or remote EU).
@@ -206,7 +215,7 @@ Notes: at most one run per day per collector (skip with `--force` to bypass); co
 Run the end-to-end pipeline with a cap of 5 LLM scoring evaluations:
 
 ```bash
-python -m agent.run --limit 5
+uv run --locked python -m agent.run --limit 5
 ```
 
 ### Full Pipeline Run
@@ -214,24 +223,24 @@ python -m agent.run --limit 5
 Execute collection, rule filtering, scoring, and digest generation:
 
 ```bash
-python -m agent.run
+uv run --locked python -m agent.run
 ```
 
 ### CLI Command Reference
 
 | Command | Options | Purpose | Example |
 | :--- | :--- | :--- | :--- |
-| `agent.run` | `--limit <N>`<br>`--db <path>` | Runs collection, filter, dedup, scoring, and digest end-to-end. | `python -m agent.run --limit 10` |
-| `agent.collect` | `[db_path]` | Fetches listings from all collectors into SQLite. | `python -m agent.collect` |
-| `agent.filter` | `[db_path]` | Applies rule-based filter to `new` listings. | `python -m agent.filter` |
-| `agent.dedup` | `[db_path]` | Deduplicates `passed` remote listings (hashing & 5-gram Jaccard) before scoring. | `python -m agent.dedup` |
-| `agent.score` | `--limit <N>` | Scores passed listings with configured LLM. | `python -m agent.score --limit 10` |
-| `agent.digest` | `--top <N>` | Displays top scored actionable opportunities in ASCII table. | `python -m agent.digest --top 15` |
-| `agent.track stats` | `--db <path>` | Prints counts of listings across all tracking statuses. | `python -m agent.track stats` |
-| `agent.track find` | `query`<br>`--db <path>` | Searches listings by company, title, or ID snippet. | `python -m agent.track find cognitiva` |
-| `agent.track list` | `--status <status>`<br>`--limit <N>`<br>`--db <path>` | Lists tracked listings filtered by status (`new`, `shortlisted`, `applied`, `replied`, `rejected`). | `python -m agent.track list --status shortlisted` |
-| `agent.track set` | `<listing_id> <status> [--note "..."] [--dry-run]` | Updates one listing or previews the update with `--dry-run`. Pass `--db <path>` before `set` to use a different database. | `python -m agent.track set job-123 applied --note "Sent CV"` |
-| `src.extract_profile` | *(none)* | Parses `data/resume.md` to `data/profile.yaml`. | `python -m src.extract_profile` |
+| `agent.run` | `--limit <N>`<br>`--db <path>` | Runs collection, filter, dedup, scoring, and digest end-to-end. | `uv run --locked python -m agent.run --limit 10` |
+| `agent.collect` | `[db_path]` | Fetches listings from all collectors into SQLite. | `uv run --locked python -m agent.collect` |
+| `agent.filter` | `[db_path]` | Applies rule-based filter to `new` listings. | `uv run --locked python -m agent.filter` |
+| `agent.dedup` | `[db_path]` | Deduplicates `passed` remote listings (hashing & 5-gram Jaccard) before scoring. | `uv run --locked python -m agent.dedup` |
+| `agent.score` | `--limit <N>` | Scores passed listings with configured LLM. | `uv run --locked python -m agent.score --limit 10` |
+| `agent.digest` | `--top <N>` | Displays top scored actionable opportunities in ASCII table. | `uv run --locked python -m agent.digest --top 15` |
+| `agent.track stats` | `--db <path>` | Prints counts of listings across all tracking statuses. | `uv run --locked python -m agent.track stats` |
+| `agent.track find` | `query`<br>`--db <path>` | Searches listings by company, title, or ID snippet. | `uv run --locked python -m agent.track find cognitiva` |
+| `agent.track list` | `--status <status>`<br>`--limit <N>`<br>`--db <path>` | Lists tracked listings filtered by status (`new`, `shortlisted`, `applied`, `replied`, `rejected`). | `uv run --locked python -m agent.track list --status shortlisted` |
+| `agent.track set` | `<listing_id> <status> [--note "..."] [--dry-run]` | Updates one listing or previews the update with `--dry-run`. Pass `--db <path>` before `set` to use a different database. | `uv run --locked python -m agent.track set job-123 applied --note "Sent CV"` |
+| `src.extract_profile` | *(none)* | Parses `data/resume.md` to `data/profile.yaml`. | `uv run --locked python -m src.extract_profile` |
 
 ### Offer Freshness & Incremental Runs
 
@@ -248,7 +257,7 @@ python -m agent.run
 
 ## Reading the Digest
 
-When running `python -m agent.digest` or completing `python -m agent.run`, the terminal displays an ASCII table:
+When running `uv run --locked python -m agent.digest` or completing `uv run --locked python -m agent.run`, the terminal displays an ASCII table:
 
 ```text
 === Top 3 Actionable IT Job Matches (by LLM Match Score) ===
@@ -322,31 +331,32 @@ job_search_agent/
 ├── config.example.yaml      # Configuration template
 ├── profile.example.yaml     # Fictional profile template
 ├── .env.example             # Environment variables template
-├── requirements.txt         # Python package dependencies
-└── pyproject.toml           # Pytest & project metadata
+├── uv.lock                  # Resolved dependencies and artifact hashes
+└── pyproject.toml           # Dependency declarations and tool settings
 ```
 
 ### Continuous Integration and Local Tests
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for branch naming, pull requests, and the maintainer-approved merge workflow.
 
-GitHub Actions runs Ruff lint and formatting checks, then runs the complete test suite on Ubuntu with Python 3.14 for pushes to `master` and pull requests targeting `master`. Any failed check fails the job. The Actions log shows the coverage report, including missing lines and branches.
+GitHub Actions uses the pinned Python and locked dependencies to run Ruff and the complete test suite on Ubuntu for pushes to `master` and pull requests targeting `master`. Any failed check fails the job. The Actions log shows the coverage report, including missing lines and branches.
 
-Run the same checks locally from the repository root in an activated Python 3.14 virtual environment.
+Run the same checks locally from the repository root.
 
 ```bash
-python -m pip install -r requirements-dev.txt
-python -m ruff check .
-python -m ruff format --check .
-LITELLM_LOCAL_MODEL_COST_MAP=True python -m coverage run --branch --source=agent,src -m pytest
-python -m coverage report -m
+uv lock --check
+uv sync --locked
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+LITELLM_LOCAL_MODEL_COST_MAP=True uv run --locked python -m coverage run --branch --source=agent,src -m pytest
+uv run --locked python -m coverage report -m
 ```
 
 To apply safe lint fixes and format files locally, run the following and review the diff before committing.
 
 ```bash
-python -m ruff check . --fix
-python -m ruff format .
+uv run --locked ruff check . --fix
+uv run --locked ruff format .
 ```
 
 The tests use synthetic listings, temporary SQLite databases, and mocked collector and LLM calls. The LiteLLM environment variable selects bundled model metadata. The suite can run with only tracked repository files and the installed dependencies.

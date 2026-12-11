@@ -23,14 +23,15 @@ Present the implementation plan and get maintainer approval before editing files
 
 ## Validate and commit
 
-Use an activated Python 3.14 virtual environment from the repository root.
+Use the uv version documented in the README from the repository root.
 
 ```bash
-python -m pip install -r requirements-dev.txt
-python -m ruff check .
-python -m ruff format --check .
-LITELLM_LOCAL_MODEL_COST_MAP=True python -m coverage run --branch --source=agent,src -m pytest
-python -m coverage report -m
+uv lock --check
+uv sync --locked
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+LITELLM_LOCAL_MODEL_COST_MAP=True uv run --locked python -m coverage run --branch --source=agent,src -m pytest
+uv run --locked python -m coverage report -m
 git status
 git diff
 ```
@@ -42,6 +43,25 @@ git add path/to/reviewed-file
 git diff --staged
 git commit -m "ENG-XXX Description"
 ```
+
+## Maintain dependencies
+
+`pyproject.toml` declares runtime dependencies and the development group. uv generates `uv.lock` with resolved versions and artifact hashes. The application runs from this repository without a build backend. Keep the declarations and lock in the same commit, and generate lock changes through uv.
+
+| Task | Command |
+| --- | --- |
+| Install development environment | `uv sync --locked` |
+| Install runtime dependencies only | `uv sync --locked --no-dev` |
+| Verify the lock matches declarations | `uv lock --check` |
+| Inspect the dependency tree | `uv tree --locked` |
+| Add an approved runtime dependency | `uv add <package>` |
+| Add an approved development dependency | `uv add --dev <package>` |
+| Upgrade one dependency | `uv lock --upgrade-package <package>`, then `uv sync --locked` |
+| Upgrade all dependencies | `uv lock --upgrade`, then `uv sync --locked` |
+
+Use the normal feature branch and PR workflow for dependency changes. Review direct and transitive lock changes and run all checks. Plan broad upgrades explicitly. To change the Python patch, update `.python-version`, install the matching interpreter, and validate both environments and CI on the new patch. Refresh the lock with `uv lock` if the version range or declarations change.
+
+If locked sync reports a stale lock, check for changes to `pyproject.toml` and `uv.lock`. Restore the matching files from Git or regenerate the lock on the approved dependency branch. If interpreter selection fails, check `uv --version` and use `uv sync --locked --python /path/to/python3.14` with the exact patch from `.python-version`. An approved audit tool that expects pip requirements can consume an on-demand export from `uv export --locked --no-dev --format requirements-txt`.
 
 ## Publish and review
 

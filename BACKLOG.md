@@ -1,6 +1,7 @@
 # Backlog
 
 ## Now
+- [ ] ENG-006 Reproducible dependencies. In progress pending hosted CI verification.
 
 ## Next
 - [ ] SEC-F01 Historical candidate data exposure remediation. Confirm the affected Git references and copies privately, then obtain approval for any cleanup and verify the outcome.
@@ -9,7 +10,6 @@
 - [ ] SEC-F04 Sanitize exceptions at the future reusable scoring service boundary. Use synthetic markers to verify caller-visible errors, tracebacks, and persistence exclude raw payloads.
 - [ ] SEC-F05 Harden untrusted listing handling and prompt injection resistance. Add mocked tests for prompt boundaries, bounded inputs and outputs, strict response types, safe terminal rendering, and collector redirects and response limits.
 - [ ] SEC-F06 Verify GitHub secret scanning, push protection, and Dependabot alerts. Run approved secret and dependency vulnerability scanners and record coverage, limitations, and remediation.
-- [ ] ENG-006 Reproducible dependencies
 - [ ] ENG-007 Architecture documentation
 - [ ] ENG-008 Release versioning
 - [ ] ENG-009 Documentation consistency
