@@ -194,6 +194,13 @@ def classify_error_type(exc: Exception) -> str:
     return "transient_error"
 
 
+def _http_status_suffix(exc: Exception) -> str:
+    status = getattr(exc, "status_code", None)
+    if type(status) is int and 100 <= status <= 599:
+        return f" (HTTP {status})"
+    return ""
+
+
 def build_scoring_prompt(
     listing: Listing,
     resume_text: str,
@@ -324,7 +331,9 @@ def _execute_completion(
         except Exception as e:
             last_exc = e
             if is_daily_quota_error(e):
-                raise DailyQuotaExceeded(str(e)) from e
+                raise DailyQuotaExceeded(
+                    f"Provider daily quota reached{_http_status_suffix(e)}."
+                ) from None
             if is_fatal_error(e):
                 raise
             if attempt < num_retries:
@@ -389,17 +398,17 @@ def _invoke_completion_with_validation(
         score_data["model"] = model
         score_data["prompt_version"] = prompt_version
         return score_data, total_prompt_tokens, total_completion_tokens, total_cost
-    except Exception as first_err:
-        # Corrective retry for invalid JSON
-        retry_msg = (
-            f"The previous output was invalid: {first_err}.\n"
-            f"Please return ONLY a valid JSON object matching the exact requested schema."
-        )
-        messages.append({"role": "assistant", "content": raw_text})
-        messages.append({"role": "user", "content": retry_msg})
-
-        retry_kwargs = dict(call_kwargs)
-        retry_kwargs["messages"] = messages
+    except Exception:
+        retry_kwargs = {
+            **call_kwargs,
+            "messages": [
+                *messages,
+                {
+                    "role": "user",
+                    "content": "Please return only a valid JSON object matching the requested schema.",
+                },
+            ],
+        }
         retry_resp = _execute_completion(
             call_kwargs=retry_kwargs,
             num_retries=num_retries,
@@ -452,8 +461,8 @@ def score_listing(
         resume_text=safe_resume,
         profile_yaml_text=safe_profile,
         experience_years=experience_years,
-        primary_stack=primary_stack,
-        target_roles=target_roles,
+        primary_stack=redact_contact_info(primary_stack, redact_terms=redact_terms),
+        target_roles=redact_contact_info(target_roles, redact_terms=redact_terms),
     )
 
     try:
@@ -471,7 +480,9 @@ def score_listing(
         raise
     except Exception as exc:
         if is_fatal_error(exc):
-            raise FatalScoringError(f"Fatal error on model '{model}': {exc}") from exc
+            raise FatalScoringError(
+                f"Check scoring credentials and model configuration{_http_status_suffix(exc)}."
+            ) from None
         raise
 
 
@@ -574,21 +585,25 @@ def run_scoring(
             break
         except Exception as e:
             if is_fatal_error(e):
-                print(f"\n[FATAL ERROR] {e}")
-                print("Aborting scoring run immediately. No listing status modified.")
-                raise FatalScoringError(f"Fatal scoring error: {e}") from e
+                print("\n[FATAL ERROR] Aborting scoring for the current listing.")
+                if isinstance(e, FatalScoringError):
+                    raise
+                raise FatalScoringError(
+                    f"Check scoring credentials and model configuration{_http_status_suffix(e)}."
+                ) from None
 
             # Transient error: mark only this listing as failed, keep status 'passed'
             failed_count += 1
             err_type = classify_error_type(e)
+            diagnostic = f"Scoring failed{_http_status_suffix(e)}."
             record_scoring_failure(
                 source=listing.source,
                 id=listing.id,
-                error_text=str(e),
+                error_text=diagnostic,
                 error_type=err_type,
                 db_path=db_path,
             )
-            print(f"failed! ({err_type}: {e}) - listing status remains 'passed'")
+            print(f"failed! ({err_type}: {diagnostic}) - listing status remains 'passed'")
 
     print("\nScoring Summary:")
     print(f"  Successfully scored: {scored_count}")
