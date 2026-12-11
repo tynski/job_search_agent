@@ -1,3 +1,26 @@
+[project]
+name = "job-search-agent"
+version = "0.1.0"
+description = "Personal job search and opportunity evaluation agent"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "requests>=2.31.0",
+    "litellm>=1.0.0",
+    "PyYAML>=6.0",
+    "python-dotenv>=1.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "coverage==7.18.0",
+    "ruff==0.17.6",
+]
+
+[tool.uv]
+package = false
+required-version = "==0.13.10"
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
