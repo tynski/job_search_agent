@@ -370,4 +370,5 @@ ENG-001 recorded 86 passing tests, 86.9% line coverage, and 67.2% branch coverag
 - [Product vision](docs/VISION.md) defines the product goals, principles, and boundaries.
 - [Strategic roadmap](docs/ROADMAP.md) defines milestones and release acceptance criteria.
 - [Current architecture](docs/ARCHITECTURE.md) describes the implemented pipeline, storage, and component boundaries.
+- [Architectural decision records](docs/adr/README.md) explain significant choices, trade-offs, and reconsideration conditions.
 - [Backlog](BACKLOG.md) tracks approved implementation tasks and their status.

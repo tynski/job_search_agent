@@ -6,6 +6,8 @@ This guide describes the single-user job search CLI at source revision [`2670832
 
 The [product vision](VISION.md) defines product boundaries. The [roadmap](ROADMAP.md) defines sequencing and release gates, the [backlog](../BACKLOG.md) tracks work, and the [security and privacy guide](SECURITY_AND_PRIVACY.md) describes data handling and operating precautions.
 
+The [ADR index](adr/README.md) records decision status, rationale, and conditions for reconsideration.
+
 ## 2. Architectural drivers
 
 The application serves one maintainer and one candidate. A local CLI and SQLite keep the operating footprint small. Filtering and deduplication precede paid scoring, and scores are stored with reasons and gaps for review. The user controls candidate facts, tracking, and external actions. Local storage, minimized disclosure where implemented, locked dependencies, and mocked regression tests support incremental development. See the [product principles](VISION.md#5-product-principles) for the approved direction.
@@ -324,4 +326,4 @@ Risk levels reflect potential architectural impact and leave the [approved backl
 
 The [roadmap](ROADMAP.md) favors a modular monolith with stronger internal boundaries as needs arise. Candidate knowledge can separate verified facts from preferences. Collection can normalize source responses before an identity and lifecycle layer handles refresh. Eligibility can represent uncertainty before ranking. A reusable LLM boundary can manage bounded requests, validated responses and safe failures. Persistence can maintain identities and tracking independently of presentation and delivery. The CLI can keep using those application boundaries as additional delivery options are considered.
 
-These are logical responsibilities within the same preferred deployment unit. Formal decision records and alternatives belong to ENG-007C.
+These are logical responsibilities within the same preferred deployment unit. For accepted decisions, open proposals, and alternatives, see the [ADR index](adr/README.md).
