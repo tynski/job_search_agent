@@ -17,6 +17,14 @@ MVP, personal use only. Keep it simple.
 - Keep functionality consistent with the approved product vision.
 - Obtain maintainer approval before changing strategic priorities.
 
+## Architecture
+
+- Consult [ARCHITECTURE.md](docs/ARCHITECTURE.md) before proposing structural changes.
+- Preserve established boundaries unless an approved task changes them.
+- Update the architecture documentation when implementation changes invalidate it.
+- Distinguish current behavior from intended future architecture.
+- Record significant architectural decisions through the approved ADR process.
+
 ## Target
 - Roles: AI / Solutions Engineer, data engineering, Python, cloud (Azure/AWS).
 - Work types: employment, B2B contracts, freelance, direct clients.

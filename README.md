@@ -49,7 +49,7 @@ The agent runs as a sequential, multi-stage pipeline stored in a local SQLite da
 1. **Profile Preparation**: Extracts verified skills, experience, and target roles from `data/resume.md` into `data/profile.yaml`.
 2. **Collection**: Fetches raw postings via public REST endpoints and deduplicates records into SQLite.
 3. **Rule-Based Filter**: Fast, zero-cost pre-filtering based on location, contract type, excluded titles/keywords, minimum salary, and required profile keywords.
-4. **Duplicate Detection**: Deduplicates passed remote listings sharing company and normalized title using SHA-256 exact matching and 5-gram Jaccard similarity, preserving a single canonical offer and saving LLM scoring tokens.
+4. **Duplicate Detection**: By default, compares passed remote listings with the same normalized company and title. Exact normalized description matches and sufficiently similar word shingles can mark a listing as a duplicate before scoring.
 5. **LLM Scoring**: Passed canonical listings are scored from 0 to 10 against the candidate's profile using LiteLLM (Google Gemini or another cloud provider), returning subscores, missing skill gaps, and a concise reason. **Scoring strictly prioritizes the freshest offers first** (ordered by collection timestamp descending).
 6. **Terminal Digest**: Formats top-scored opportunities into an ASCII summary table, listing duplicate URLs and filtering out jobs you have already acted on.
 7. **Personal Tracking**: Built-in CLI tool to record application statuses (`new`, `shortlisted`, `applied`, `replied`, `rejected`) and personal notes.
@@ -129,7 +129,7 @@ Key configuration sections:
 | **`scoring.requests_per_minute`** | Rate limit for LLM API calls including retries (default: `12`). |
 | **`scoring.max_listings_per_run`** | Maximum passed listings to evaluate per scoring run. |
 | **`scoring.max_attempts`** | Threshold of transient failures after which a listing is skipped to prevent wasted quota. |
-| **`scoring.prompt_version`** | Version identifier for cache validation. Changing this invalidates cached scores and triggers re-scoring. |
+| **`scoring.prompt_version`** | Version recorded with scores and checked when selecting passed rows. Changing it does not automatically rescore rows already marked `scored`. |
 | **`scoring.top_n_digest`** | Default number of listings displayed in the terminal digest. |
 | **`scoring.redact_terms`** | Extra case-insensitive strings (e.g., your name) redacted from resume and profile before sending to the LLM. |
 | **`scoring.experience_years`** | Candidate years of experience used in the scoring rubric (default: `4.5`). |
@@ -245,7 +245,7 @@ uv run --locked python -m agent.run
 ### Offer Freshness & Incremental Runs
 
 - **Freshest-First Scoring**: When scoring passed listings, the agent queries SQLite with `ORDER BY collected_at DESC`. This prioritizes the newest offers ingested from the job boards over older backlogs.
-- **Incremental & Cached**: The agent never scores the same listing twice under the same `prompt_version`. Once scored, the listing is marked `status = 'scored'`, and subsequent runs automatically evaluate the next freshest unscored offers.
+- **Incremental & Cached**: Subsequent runs reuse rows marked `scored` and select eligible `passed` rows by collection time. A prompt version change alone leaves scored rows in place.
 - **Batch Processing with `--limit N`**: Passing `--limit 10` evaluates exactly the 10 freshest unscored offers that passed your rule-based filter. On your next run with `--limit 10`, it skips those already scored and proceeds to the next 10 freshest offers.
 - **Live Database Updates**: The database and digest table update dynamically on every run:
   - New postings from collectors are inserted with status `new`.
@@ -369,4 +369,5 @@ ENG-001 recorded 86 passing tests, 86.9% line coverage, and 67.2% branch coverag
 
 - [Product vision](docs/VISION.md) defines the product goals, principles, and boundaries.
 - [Strategic roadmap](docs/ROADMAP.md) defines milestones and release acceptance criteria.
+- [Current architecture](docs/ARCHITECTURE.md) describes the implemented pipeline, storage, and component boundaries.
 - [Backlog](BACKLOG.md) tracks approved implementation tasks and their status.
