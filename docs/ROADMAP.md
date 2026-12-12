@@ -35,7 +35,7 @@ The functional milestone is achieved. This is not a claim that all identity, eli
 
 **Outcome:** A safe, repeatable and understandable environment for subsequent changes.
 
-Completed on master as of 2026-12-11:
+Completed on master:
 
 | Task | Result |
 | --- | --- |
@@ -45,13 +45,13 @@ Completed on master as of 2026-12-11:
 | ENG-004 | PR workflow and master protection with required CI check; detailed administrative settings require authenticated verification. |
 | ENG-005 | Security and privacy audit, safer scoring diagnostics and retry payloads; remediation and scanning follow-ups remain open. |
 | ENG-006 | uv dependency management, locked dependencies and Python 3.14.11 baseline. PR #5 merged. |
+| ENG-007A | Approved product vision and strategic roadmap. PR #6 merged. |
+| ENG-007B | Current architecture, data flow, module responsibilities, trust boundaries and known technical debt documented. PR #7 merged. |
 
 The latest verified ENG-006 hosted CI baseline is 86 passing tests, 87.0% line coverage, 82% combined line and branch coverage, and passing Ruff checks. The PR validation report also records 67.3% branch coverage.
 
 Remaining engineering work:
 
-- ENG-007A: Approve and version the product vision and roadmap.
-- ENG-007B: Document the actual architecture, data flow, module responsibilities, trust boundaries and known technical debt.
 - ENG-007C: Record significant architectural decisions, alternatives and reconsideration triggers in ADRs; label proposed versus accepted decisions.
 - ENG-008: Define release versioning, changelog and release procedure; create the v0.2.0 release only after acceptance.
 - ENG-009: Reconcile documentation, commands and backlog references.
@@ -166,4 +166,4 @@ Technical decisions should be recorded as ADRs when accepted, including context,
 
 The maintainer acts as product owner and approves strategy, scope and release decisions. Architecture and implementation reviews support that decision; Codex implements approved work according to AGENTS.md. Keep the vision relatively stable, revisit roadmap milestones on completion or significant changes, and update BACKLOG.md as implementation evolves.
 
-Next after ENG-007A: ENG-007B (document the current architecture), ENG-007C (record approved ADRs), ENG-008/009 (release process and documentation consistency), and close v0.2 after its gates are met. Security follow-ups can take precedence. Preserve existing backlog work; assign new task IDs only after reconciling with the maintainer-approved backlog.
+Next after ENG-007B: ENG-007C (record approved ADRs), ENG-008/009 (release process and documentation consistency), and close v0.2 after its gates are met. Security follow-ups can take precedence. Preserve existing backlog work; assign new task IDs only after reconciling with the maintainer-approved backlog.

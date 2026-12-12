@@ -1,7 +1,7 @@
 # Backlog
 
 ## Now
-- [ ] ENG-007B Current architecture documentation. Document the actual data flow, module responsibilities, trust boundaries, and known technical debt. Awaiting maintainer review and hosted CI verification.
+- [ ] ENG-007C Architectural Decision Records. Initial inventory and statuses approved by the maintainer, pending hosted CI verification.
 
 ## Next
 - [ ] SEC-F01 Historical candidate data exposure remediation. Confirm the affected Git references and copies privately, then obtain approval for any cleanup and verify the outcome.
@@ -10,7 +10,6 @@
 - [ ] SEC-F04 Sanitize exceptions at the future reusable scoring service boundary. Use synthetic markers to verify caller-visible errors, tracebacks, and persistence exclude raw payloads.
 - [ ] SEC-F05 Harden untrusted listing handling and prompt injection resistance. Add mocked tests for prompt boundaries, bounded inputs and outputs, strict response types, safe terminal rendering, and collector redirects and response limits.
 - [ ] SEC-F06 Verify GitHub secret scanning, push protection, and Dependabot alerts. Run approved secret and dependency vulnerability scanners and record coverage, limitations, and remediation.
-- [ ] ENG-007C Architectural Decision Records. Record significant decisions, alternatives, consequences, and reconsideration triggers. Label proposed and accepted decisions.
 - [ ] ENG-008 Release versioning
 - [ ] ENG-009 Documentation consistency
 
@@ -43,6 +42,7 @@
 - how about embeddings? should i introduce them?
 
 ## Done
+- [x] ENG-007B Current architecture documentation. Documented actual data flow, module responsibilities, trust boundaries, and known technical debt. Merged in PR #7 and verified by hosted CI on master.
 - [x] ENG-007A Product vision and strategic roadmap. Approved by the maintainer and verified by hosted CI in PR #6.
 - [x] ENG-006 Reproducible dependencies. Verified by hosted CI in PR #5.
 - [x] ENG-005 Security and privacy audit. Reviewed and hosted CI verified in PR #4. Follow-up remediation and scanning are tracked separately.

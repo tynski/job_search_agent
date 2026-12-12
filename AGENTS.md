@@ -23,7 +23,8 @@ MVP, personal use only. Keep it simple.
 - Preserve established boundaries unless an approved task changes them.
 - Update the architecture documentation when implementation changes invalidate it.
 - Distinguish current behavior from intended future architecture.
-- Record significant architectural decisions through the approved ADR process.
+- Consult relevant [ADRs](docs/adr/README.md) before proposing significant architectural changes. Respect accepted decisions and identify conflicts in the plan.
+- Propose a new ADR for a significant architectural choice or change. Obtain explicit maintainer approval before accepting or superseding a decision.
 
 ## Target
 - Roles: AI / Solutions Engineer, data engineering, Python, cloud (Azure/AWS).
