@@ -372,3 +372,5 @@ ENG-001 recorded 86 passing tests, 86.9% line coverage, and 67.2% branch coverag
 - [Current architecture](docs/ARCHITECTURE.md) describes the implemented pipeline, storage, and component boundaries.
 - [Architectural decision records](docs/adr/README.md) explain significant choices, trade-offs, and reconsideration conditions.
 - [Backlog](BACKLOG.md) tracks approved implementation tasks and their status.
+
+See the [changelog](CHANGELOG.md) for user-relevant changes and the [release guide](docs/RELEASING.md) for versioning, upgrade, and rollback.

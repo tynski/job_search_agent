@@ -9,7 +9,6 @@
 - [ ] SEC-F04 Sanitize exceptions at the future reusable scoring service boundary. Use synthetic markers to verify caller-visible errors, tracebacks, and persistence exclude raw payloads.
 - [ ] SEC-F05 Harden untrusted listing handling and prompt injection resistance. Add mocked tests for prompt boundaries, bounded inputs and outputs, strict response types, safe terminal rendering, and collector redirects and response limits.
 - [ ] SEC-F06 Verify GitHub secret scanning, push protection, and Dependabot alerts. Run approved secret and dependency vulnerability scanners and record coverage, limitations, and remediation.
-- [ ] ENG-008 Release versioning
 - [ ] ENG-009 Documentation consistency
 
 ### v0.3 — Reliable data pipeline
@@ -41,6 +40,7 @@
 - how about embeddings? should i introduce them?
 
 ## Done
+- [x] ENG-008 Release versioning. Maintainer-approved policy and procedure verified by hosted CI in PR #9. Release preparation and publication require separate approval.
 - [x] ENG-007C Architectural Decision Records. Initial inventory and statuses approved by the maintainer and verified by hosted CI in PR #8.
 - [x] ENG-007B Current architecture documentation. Documented actual data flow, module responsibilities, trust boundaries, and known technical debt. Merged in PR #7 and verified by hosted CI on master.
 - [x] ENG-007A Product vision and strategic roadmap. Approved by the maintainer and verified by hosted CI in PR #6.
