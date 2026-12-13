@@ -170,6 +170,8 @@ Manual tracking is a separate `agent.track` call that searches and updates track
 | Application tracking | One current user status, status timestamp, and optional note per row. No separate application event table. |
 | Collector execution | A latest-run timestamp keyed by collector name, used by company boards. |
 
+Use **opportunity** for the broader product concept and **listing** for the current source record. A **candidate fact** is backed by the resume and reviewed profile. A **preference** controls search or evaluation. A named **search strategy** remains future work. **Freshness** describes the age or verification of a listing. The current scoring order uses collection time. **Score invalidation** is the decision to stop reusing an existing score when its relevant inputs change. DATA-003 tracks the current gap.
+
 ## 9. Persistence
 
 The default path is `data/jobs.db` relative to the working directory. [`init_db`](../agent/storage.py#L24) creates the tables and uses `PRAGMA table_info` with additive `ALTER TABLE` statements for missing columns. The schema contains two tables.
@@ -304,7 +306,9 @@ The [security and privacy guide](SECURITY_AND_PRIVACY.md) is the detailed refere
 
 Pytest discovers files under [`tests/`](../tests). Unit-style tests cover normalization, filtering, duplicate matching, scoring validation, contact redaction and profile parsing. Integration-style tests use temporary SQLite databases and mocked source or LiteLLM calls. [`tests/test_run.py`](../tests/test_run.py#L17) drives the pipeline twice and verifies filtering before scoring, score reuse and preserved tracking. [`test_company_boards.py`](../tests/test_company_boards.py) covers vendor normalization, expected board failures and cooldown. [`test_score.py`](../tests/test_score.py) covers retry, quota, safe diagnostics and legacy score repair, and [`test_track.py`](../tests/test_track.py) covers legacy columns, CLI updates and digest exclusion.
 
-CI checks the uv lock, installs locked dependencies, runs Ruff lint and format checks, then measures pytest line and branch coverage over `agent` and `src`. The [verified master run](https://github.com/tynski/job_search_agent/actions/runs/48821377219) is the ENG-007A baseline. The established results are **86 tests**, **87.0% line coverage**, **67.3% branch coverage**, and **82% combined**. Test coverage does not demonstrate live-source compatibility, restore safety, correctness under concurrency, or all identity and cache edge cases. Those gaps are tracked under DATA-001 through DATA-005 and COL-001.
+CI checks the uv lock, installs locked dependencies, runs Ruff lint and format checks, then measures pytest line and branch coverage over `agent` and `src`. The [ENG-007A master run](https://github.com/tynski/job_search_agent/actions/runs/48821377219) remains the historical baseline for the architecture revision above.
+
+The [verified ENG-008 master run](https://github.com/tynski/job_search_agent/actions/runs/49101647979) at `1be080df534b221690578ea63b69a94579398ed1` passed both Ruff checks and **86 tests** on Python **3.14.11** with uv **0.13.10**. Hosted coverage reported **82% combined**. The separately measured ENG-008 results were **87.0% line** and **67.3% branch**. Test coverage does not demonstrate live-source compatibility, restore safety, correctness under concurrency, or all identity and cache edge cases. Those gaps are tracked under DATA-001 through DATA-005 and COL-001.
 
 ## 17. Technical debt and architectural risks
 

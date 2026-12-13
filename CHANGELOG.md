@@ -20,6 +20,7 @@ This log records changes relevant to users and maintainers. The historical funct
 ### Fixed
 
 - Corrected the documentation for description deduplication and score reuse. A prompt version change alone leaves scored rows in place. (ENG-007B)
+- Reconciled CLI, configuration, scoring, privacy, and project governance documentation with the implementation and approved decisions. (ENG-009)
 
 ### Security
 

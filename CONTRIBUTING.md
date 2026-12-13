@@ -28,6 +28,7 @@ Use the uv version documented in the README from the repository root.
 ```bash
 uv lock --check
 uv sync --locked
+uv pip check
 uv run --locked ruff check .
 uv run --locked ruff format --check .
 LITELLM_LOCAL_MODEL_COST_MAP=True uv run --locked python -m coverage run --branch --source=agent,src -m pytest
@@ -35,6 +36,8 @@ uv run --locked python -m coverage report -m
 git status
 git diff
 ```
+
+If you set `UV_PROJECT_ENVIRONMENT` to preserve an existing virtual environment, run `uv pip check --python "$UV_PROJECT_ENVIRONMENT/bin/python"` to check the selected environment.
 
 Stage only reviewed files and inspect the staged diff. Keep each commit coherent. Separate formatting, mechanical refactoring, and functional changes where practical. Begin the subject with the task ID when available, for example `ENG-004 Document Git development workflow` or `COL-001 Extract Greenhouse collector adapter`.
 
@@ -66,6 +69,27 @@ If locked sync reports a stale lock, check for changes to `pyproject.toml` and `
 ## Changelog and releases
 
 Record user-relevant changes under Unreleased in the [changelog](CHANGELOG.md). Routine task branches keep the current project version. Use the [release guide](docs/RELEASING.md) for separately approved release work, including the dedicated `release/vMAJOR.MINOR.PATCH` preparation branch.
+
+## Maintain documentation
+
+Update affected documentation in the same PR as an implementation change. Verify examples against code and tests, label proposals, keep the backlog and changelog in sync, and keep private information out of all examples. Link to the authoritative document for detail. Record significant architecture decisions through the ADR process and obtain maintainer approval for strategic changes.
+
+| Responsibility | Authoritative source |
+| --- | --- |
+| Installation, usage, and configuration | [README](README.md) |
+| AI-assisted development instructions | [AGENTS](AGENTS.md) |
+| Approved implementation scope and task status | [Backlog](BACKLOG.md) |
+| Development and validation workflow | [CONTRIBUTING](CONTRIBUTING.md) |
+| User-relevant changes and release history | [Changelog](CHANGELOG.md) |
+| Product purpose and boundaries | [Vision](docs/VISION.md) |
+| Milestones and acceptance criteria | [Roadmap](docs/ROADMAP.md) |
+| Current implementation | [Architecture](docs/ARCHITECTURE.md), checked against code and tests |
+| Security policies and operating precautions | [Security and privacy](docs/SECURITY_AND_PRIVACY.md) |
+| Versioning, release, upgrade, and rollback | [Release guide](docs/RELEASING.md) |
+| Decisions, statuses, and rationale | [ADR index](docs/adr/README.md) |
+| Application version and dependency declarations | [pyproject.toml](pyproject.toml) |
+| Development Python baseline | [.python-version](.python-version) |
+| Resolved dependencies | [uv.lock](uv.lock) |
 
 ## Publish and review
 
