@@ -1,7 +1,6 @@
 # Backlog
 
 ## Now
-- [ ] ENG-008 Release versioning. Maintainer-approved policy and procedure, pending hosted CI verification.
 
 ## Next
 - [ ] SEC-F01 Historical candidate data exposure remediation. Confirm the affected Git references and copies privately, then obtain approval for any cleanup and verify the outcome.
@@ -41,6 +40,7 @@
 - how about embeddings? should i introduce them?
 
 ## Done
+- [x] ENG-008 Release versioning. Maintainer-approved policy and procedure verified by hosted CI in PR #9. Release preparation and publication require separate approval.
 - [x] ENG-007C Architectural Decision Records. Initial inventory and statuses approved by the maintainer and verified by hosted CI in PR #8.
 - [x] ENG-007B Current architecture documentation. Documented actual data flow, module responsibilities, trust boundaries, and known technical debt. Merged in PR #7 and verified by hosted CI on master.
 - [x] ENG-007A Product vision and strategic roadmap. Approved by the maintainer and verified by hosted CI in PR #6.
