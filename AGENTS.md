@@ -4,9 +4,8 @@ Personal agent that finds IT jobs, contracts and clients for user.
 MVP, personal use only. Keep it simple.
 
 ## Source of truth
-- data/resume.md is the only source of profile. Never invent skills or experience.
-- Search keywords and titles are generated from profile.yaml.
-- Scoring compares each listing against profile.yaml and the resume text.
+- Use `data/resume.md` and the reviewed `data/profile.yaml` for verified candidate facts. Never invent skills or experience. Keep preferences separate from facts.
+- Profile roles and skills augment built-in filter terms. Collectors have separate query defaults. Scoring uses the resume, profile, and configured rubric inputs.
 - Backlog is in BACKLOG.md; work only on items in Now unless I say otherwise.
 
 ## Product governance
@@ -35,21 +34,17 @@ MVP, personal use only. Keep it simple.
 Python 3.14, SQLite, requests, LiteLLM (provider-neutral), PyYAML, python-dotenv, pytest, uv.
 
 ## Pipeline
-0. Extract a structured profile.yaml from resume.md (skills with years, roles,
-  domains, certifications, languages, seniority, achievements). I review it by hand.
-1. Collect listings (2-3 sources via API/RSS)
-2. Rule-based filter (location, work type, keywords)
-3. LLM scoring 0-10, JSON output: score, skills_match, experience_fit, role_fit,
-   gaps (list), reason (one line)
-4. Store in SQLite (status: new / shortlisted / applied / replied / rejected)
-5. Daily digest of top matches (terminal first, email/Telegram later)
-Later: outreach draft generation for shortlisted items only.
+
+Prepare `data/profile.yaml` from the resume separately for maintainer review. The runtime pipeline initializes SQLite, collects from JustJoinIT, NoFluffJobs, and configured ATS boards, filters new rows, deduplicates listings, scores eligible rows with the LLM, and prints a terminal digest.
+
+- Processing `status`: `new`, `passed`, `rejected`, `duplicate`, `scored`.
+- User-controlled `pipeline_status`: `new`, `shortlisted`, `applied`, `replied`, `rejected`. Manual tracking is a separate CLI interaction.
 
 ## Rules
 - Small modules, minimal dependencies, no over-engineering.
 - Config in config.yaml, secrets in .env (never commit; both in .gitignore).
 - Rule-based filter first; call the LLM only for listings that pass.
-- Cache results; never score the same listing twice.
+- Reuse existing scores only while their relevant scoring inputs remain valid. Changes to scoring inputs require appropriate invalidation. The current implementation has known invalidation limitations tracked by DATA-003.
 - Cheap model for scoring (configurable in config.yaml), stronger model only for drafting.
 - Respect site terms: prefer official APIs/RSS over scraping.
 - Human in the loop: the agent never sends applications or messages on its own.
@@ -61,7 +56,7 @@ Later: outreach draft generation for shortlisted items only.
 - One pipeline step per session. Show the diff and how to run it.
 - Ask before adding a new dependency.
 - Update uv.lock with dependency changes and validate with `uv lock --check` and `uv sync --locked` before committing.
-- Keep updated README.md file.
+- Update affected documentation in the same PR. Follow the [documentation ownership guide](CONTRIBUTING.md#maintain-documentation), verify technical claims and examples, and label proposals clearly.
 - Curate BACKLOG.md file.
 - Synchronize master with a fast-forward before branching. Use one approved backlog task per feature branch and never implement feature work directly on master.
 - Keep changes small and focused. Preserve unrelated user changes. Run local Ruff checks and tests before committing.

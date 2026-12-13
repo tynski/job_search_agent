@@ -17,7 +17,7 @@ Deliver small vertical slices, preserve working functionality and validate each 
 | Milestone | Outcome | Status |
 | --- | --- | --- |
 | v0.1 — Functional MVP | Collect, filter, deduplicate, score, digest and track opportunities manually. | Capability achieved; formal release tag not asserted. |
-| v0.2 — Engineering foundation | Repeatable development, security baseline and documented direction. | In progress; ENG-001–006 completed. |
+| v0.2 — Engineering foundation | Repeatable development, security baseline and documented direction. | In progress pending documentation reconciliation and separate release acceptance. |
 | v0.3 — Reliable data pipeline | Trustworthy opportunity identity, lifecycle, eligibility and collection. | Planned |
 | v0.4 — Intelligent ranking | Measured, explainable and privacy-conscious evaluation. | Planned |
 | v0.5 — Automated assistant and deployment | Reliable scheduled operation and actionable notifications. | Planned |
@@ -48,12 +48,12 @@ Completed on master:
 | ENG-007A | Approved product vision and strategic roadmap. PR #6 merged. |
 | ENG-007B | Current architecture, data flow, module responsibilities, trust boundaries and known technical debt documented. PR #7 merged. |
 | ENG-007C | ADR workflow and initial decision inventory documented. PR #8 merged. |
+| ENG-008 | Versioning policy, changelog, and manual release procedure documented. PR #9 merged. |
 
 The latest verified ENG-006 hosted CI baseline is 86 passing tests, 87.0% line coverage, 82% combined line and branch coverage, and passing Ruff checks. The PR validation report also records 67.3% branch coverage.
 
 Remaining engineering work:
 
-- ENG-008: Define release versioning, changelog and release procedure.
 - ENG-009: Reconcile documentation, commands and backlog references.
 
 Exit criteria: existing tests and CI pass; locked clean installation works; development and recovery procedures are documented; strategic documents and architecture decisions are approved; open security risks have owners and priorities and no known critical issue remains uncontained. Record release version and changelog after all gates pass.
@@ -166,4 +166,4 @@ Technical decisions should be recorded as ADRs when accepted, including context,
 
 The maintainer acts as product owner and approves strategy, scope and release decisions. Architecture and implementation reviews support that decision; Codex implements approved work according to AGENTS.md. Keep the vision relatively stable, revisit roadmap milestones on completion or significant changes, and update BACKLOG.md as implementation evolves.
 
-Next after ENG-007C: ENG-008/009 (release process and documentation consistency), then prepare and publish v0.2.0 with separate maintainer approval after its gates are met. Security follow-ups can take precedence. Preserve existing backlog work. Assign new task IDs only after reconciling with the maintainer-approved backlog.
+After ENG-009, assess v0.2.0 readiness separately. Release preparation and publication require maintainer approval after the gates are met. Security follow-ups can take precedence. Preserve existing backlog work. Assign new task IDs only after reconciling with the maintainer-approved backlog.
