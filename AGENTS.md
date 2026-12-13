@@ -69,3 +69,9 @@ Later: outreach draft generation for shortlisted items only.
 - Never bypass CI or branch protection or force-push master.
 - Never commit secrets, private configuration, candidate profiles, or production databases.
 - See CONTRIBUTING.md for branch names, PR review, and local commands.
+
+## Releases
+
+- Maintain Unreleased in [CHANGELOG.md](CHANGELOG.md) for user-relevant changes.
+- Keep the current version for routine backlog tasks. Follow [RELEASING.md](docs/RELEASING.md) for approved release work and keep project metadata and the generated lock consistent.
+- Obtain explicit maintainer authorization before creating, moving, or deleting release tags or publishing GitHub Releases.

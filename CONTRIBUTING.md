@@ -63,6 +63,10 @@ Use the normal feature branch and PR workflow for dependency changes. Review dir
 
 If locked sync reports a stale lock, check for changes to `pyproject.toml` and `uv.lock`. Restore the matching files from Git or regenerate the lock on the approved dependency branch. If interpreter selection fails, check `uv --version` and use `uv sync --locked --python /path/to/python3.14` with the exact patch from `.python-version`. An approved audit tool that expects pip requirements can consume an on-demand export from `uv export --locked --no-dev --format requirements-txt`.
 
+## Changelog and releases
+
+Record user-relevant changes under Unreleased in the [changelog](CHANGELOG.md). Routine task branches keep the current project version. Use the [release guide](docs/RELEASING.md) for separately approved release work, including the dedicated `release/vMAJOR.MINOR.PATCH` preparation branch.
+
 ## Publish and review
 
 Use an authenticated GitHub CLI or GitHub's web interface. For the CLI, copy the template and fill out the copy before creating the PR. Use `N/A` with a brief explanation where a section or checklist item does not apply.
